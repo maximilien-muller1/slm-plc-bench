@@ -73,3 +73,48 @@ comme celui de la boucle WHILE (« use timers instead »).
   Essentiel pour le benchmark : un code qui ne compile pas doit compter comme un échec,
   pas faire planter toute la série.
 - `dictionnaire.items()` : parcourir les paires (clé, valeur) d'un dictionnaire.
+
+## 2.2 Première tâche : moteur marche/arrêt (tasks/01_motor_start_stop/)
+
+### Exigences
+| N° | Exigence |
+| --- | --- |
+| E1 | Au démarrage, le moteur est arrêté |
+| E2 | Un appui sur Start démarre le moteur |
+| E3 | Le moteur reste en marche quand on relâche Start (auto-maintien) |
+| E4 | Un appui sur Stop (contact fermé : FALSE = appuyé) arrête le moteur |
+| E5 | L'arrêt d'urgence (EStop = TRUE) arrête le moteur |
+| E6 | Stop et EStop sont prioritaires sur Start, même actifs en même temps |
+
+Chaque exigence = une phrase de la spécification + au moins un scénario de test.
+
+### Les 3 fichiers d'une tâche
+- `spec.md` : la spécification en anglais, telle que le modèle la lit. Le contact fermé est
+  expliqué explicitement : une spécification ambiguë fausse l'évaluation (le modèle serait
+  pénalisé pour une erreur qui vient de nous).
+- `reference.st` : ma solution. L'ordre IF / ELSIF EST la priorité (la première condition
+  vraie l'emporte). L'absence de ELSE donne l'auto-maintien.
+- `task.json` : interface + scénarios. `set` pose des entrées qui restent valables ensuite,
+  `cycles` = nombre de scans (1 par défaut), `expect` = sorties vérifiées après ces cycles.
+  Chaque scénario démarre sur une instance neuve du bloc.
+
+### Questions de compréhension (corrigées)
+1. À quoi sert la dernière étape de `normally_closed_stop` (Stop relâché, 3 cycles, moteur à false) ?
+   Elle vérifie que le moteur ne redémarre PAS tout seul quand on relâche Stop.
+   Elle attrape un code comme `Motor := Stop AND NOT EStop;` (le moteur suit le bouton d'arrêt) :
+   il passerait les étapes précédentes mais redémarrerait la machine au relâchement : dangereux.
+   Les 3 cycles vérifient que ça tient dans la durée.
+
+2. Si on inverse le IF et le ELSIF (Start testé en premier), quel scénario échoue ?
+   Quand Start et Stop (ou EStop) sont actifs en même temps, Start gagne et le moteur démarre.
+   Échouent : `stop_has_priority_over_start` et `estop_stops_and_has_priority` (1re étape).
+   En entretien : toujours nommer le cas concret qui casse, pas seulement le principe.
+
+3. Pourquoi `cycles: 5` après le relâchement de Start, et pas 1 ?
+   Pour vérifier l'auto-maintien dans la durée. Avec 1 cycle, un code qui garde le moteur
+   allumé un scan puis le coupe passerait le test.
+   Règle : pour tester qu'un état TIENT, faire tourner plusieurs cycles.
+
+4. Quelle exigence n'a pas de scénario dédié mais est vérifiée au passage ?
+   E1 (moteur arrêté au démarrage) : 1re étape du 1er scénario, aucun bouton appuyé,
+   Motor attendu à false.
