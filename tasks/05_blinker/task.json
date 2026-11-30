@@ -1,0 +1,28 @@
+{
+  "id": "05_blinker",
+  "difficulty": "medium",
+  "fb_name": "FB_Blinker",
+  "inputs": {"Enable": "BOOL"},
+  "outputs": {"Lamp": "BOOL"},
+  "cycle_ms": 10,
+  "scenarios": [
+    {
+      "name": "blinks_500ms_on_500ms_off",
+      "steps": [
+        {"set": {"Enable": true}, "for_ms": 250, "expect": {"Lamp": true}},
+        {"for_ms": 500, "expect": {"Lamp": false}},
+        {"for_ms": 500, "expect": {"Lamp": true}},
+        {"for_ms": 500, "expect": {"Lamp": false}}
+      ]
+    },
+    {
+      "name": "off_when_disabled_and_restarts_on",
+      "steps": [
+        {"set": {"Enable": false}, "cycles": 3, "expect": {"Lamp": false}},
+        {"set": {"Enable": true}, "for_ms": 750, "expect": {"Lamp": false}},
+        {"set": {"Enable": false}, "expect": {"Lamp": false}},
+        {"set": {"Enable": true}, "for_ms": 100, "expect": {"Lamp": true}}
+      ]
+    }
+  ]
+}
