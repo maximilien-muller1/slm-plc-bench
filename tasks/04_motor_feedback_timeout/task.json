@@ -1,0 +1,49 @@
+{
+  "id": "04_motor_feedback_timeout",
+  "difficulty": "medium",
+  "fb_name": "FB_MotorWithFeedback",
+  "inputs": {"Start": "BOOL", "Stop": "BOOL", "EStop": "BOOL", "Feedback": "BOOL", "Reset": "BOOL"},
+  "outputs": {"Motor": "BOOL", "Fault": "BOOL"},
+  "cycle_ms": 10,
+  "scenarios": [
+    {
+      "name": "normal_start_with_feedback",
+      "steps": [
+        {"set": {"Start": true, "Stop": true, "EStop": false, "Feedback": false, "Reset": false}},
+        {"set": {"Start": false, "Feedback": true}, "for_ms": 6000, "expect": {"Motor": true, "Fault": false}}
+      ]
+    },
+    {
+      "name": "no_feedback_raises_fault_after_5s",
+      "steps": [
+        {"set": {"Start": true, "Stop": true, "EStop": false, "Feedback": false, "Reset": false}},
+        {"set": {"Start": false}, "for_ms": 4000, "expect": {"Motor": true, "Fault": false}},
+        {"for_ms": 1300, "expect": {"Motor": false, "Fault": true}}
+      ]
+    },
+    {
+      "name": "fault_is_latched_and_blocks_restart",
+      "steps": [
+        {"set": {"Start": true, "Stop": true, "EStop": false, "Feedback": false, "Reset": false}},
+        {"set": {"Start": false}, "for_ms": 5500, "expect": {"Fault": true}},
+        {"set": {"Start": true}, "cycles": 3, "expect": {"Motor": false, "Fault": true}}
+      ]
+    },
+    {
+      "name": "reset_clears_fault",
+      "steps": [
+        {"set": {"Start": true, "Stop": true, "EStop": false, "Feedback": false, "Reset": false}},
+        {"set": {"Start": false}, "for_ms": 5500, "expect": {"Fault": true}},
+        {"set": {"Reset": true}, "cycles": 2, "expect": {"Fault": false}},
+        {"set": {"Reset": false, "Start": true, "Feedback": true}, "cycles": 2, "expect": {"Motor": true, "Fault": false}}
+      ]
+    },
+    {
+      "name": "estop_has_priority",
+      "steps": [
+        {"set": {"Start": true, "Stop": true, "EStop": false, "Feedback": true, "Reset": false}, "expect": {"Motor": true}},
+        {"set": {"EStop": true}, "expect": {"Motor": false, "Fault": false}}
+      ]
+    }
+  ]
+}
