@@ -1,0 +1,168 @@
+{
+    "id": "03_parts_counter",
+    "difficulty": "medium",
+    "fb_name": "FB_PartsCounter",
+    "inputs": {
+        "Sensor": "BOOL",
+        "Reset": "BOOL",
+        "Target": "INT"
+    },
+    "outputs": {
+        "Count": "INT",
+        "BatchDone": "BOOL"
+    },
+    "cycle_ms": 10,
+    "scenarios": [
+        {
+            "name": "part_held_in_front_counts_once",
+            "steps": [
+                {
+                    "set": {
+                        "Sensor": false,
+                        "Reset": false,
+                        "Target": 10
+                    },
+                    "expect": {
+                        "Count": 0
+                    }
+                },
+                {
+                    "set": {
+                        "Sensor": true
+                    },
+                    "cycles": 5,
+                    "expect": {
+                        "Count": 1
+                    }
+                },
+                {
+                    "set": {
+                        "Sensor": false
+                    },
+                    "cycles": 2,
+                    "expect": {
+                        "Count": 1
+                    }
+                }
+            ]
+        },
+        {
+            "name": "batch_done_at_target",
+            "steps": [
+                {
+                    "set": {
+                        "Sensor": false,
+                        "Reset": false,
+                        "Target": 3
+                    }
+                },
+                {
+                    "set": {
+                        "Sensor": true
+                    }
+                },
+                {
+                    "set": {
+                        "Sensor": false
+                    }
+                },
+                {
+                    "set": {
+                        "Sensor": true
+                    }
+                },
+                {
+                    "set": {
+                        "Sensor": false
+                    },
+                    "expect": {
+                        "Count": 2,
+                        "BatchDone": false
+                    }
+                },
+                {
+                    "set": {
+                        "Sensor": true
+                    }
+                },
+                {
+                    "set": {
+                        "Sensor": false
+                    },
+                    "expect": {
+                        "Count": 3,
+                        "BatchDone": true
+                    }
+                }
+            ]
+        },
+        {
+            "name": "reset_clears_count",
+            "steps": [
+                {
+                    "set": {
+                        "Sensor": false,
+                        "Reset": false,
+                        "Target": 2
+                    }
+                },
+                {
+                    "set": {
+                        "Sensor": true
+                    }
+                },
+                {
+                    "set": {
+                        "Sensor": false
+                    }
+                },
+                {
+                    "set": {
+                        "Sensor": true
+                    }
+                },
+                {
+                    "set": {
+                        "Sensor": false
+                    },
+                    "expect": {
+                        "BatchDone": true
+                    }
+                },
+                {
+                    "set": {
+                        "Reset": true
+                    },
+                    "expect": {
+                        "Count": 0,
+                        "BatchDone": false
+                    }
+                },
+                {
+                    "set": {
+                        "Reset": false,
+                        "Sensor": true
+                    },
+                    "expect": {
+                        "Count": 1
+                    }
+                }
+            ]
+        },
+        {
+            "name": "zero_target_never_done",
+            "steps": [
+                {
+                    "set": {
+                        "Sensor": false,
+                        "Reset": false,
+                        "Target": 0
+                    },
+                    "expect": {
+                        "BatchDone": false
+                    }
+                }
+            ]
+        }
+    ]
+}
