@@ -96,7 +96,21 @@
                 },
                 {
                     "set": {
+                        "Start": false
+                    }
+                },
+                {
+                    "set": {
                         "EStop": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Motor": false
+                    }
+                },
+                {
+                    "set": {
+                        "Start": true
                     },
                     "expect": {
                         "Motor": true
