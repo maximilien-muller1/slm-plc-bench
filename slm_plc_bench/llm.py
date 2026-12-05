@@ -13,6 +13,7 @@ class Completion:                                      # ce que renvoie un appel
     completion_tokens: int                             # nombre de tokens générés
     latency_s: float                                   # durée totale de l'appel, en secondes
     cost_usd: float = 0.0                              # coût de l'appel en dollars (0 pour un modèle local)
+    finish_reason: str = ""                            # "stop" = fin normale, "length" = réponse COUPÉE par max_tokens
 
 
 @dataclass
@@ -46,7 +47,7 @@ def cost_usd(cfg: ModelConfig, prompt_tokens: int, completion_tokens: int) -> fl
     return (prompt_tokens * cfg.price_in_per_mtok + completion_tokens * cfg.price_out_per_mtok) / 1_000_000
 
 
-def call_model(cfg: ModelConfig, messages: list[dict], temperature: float = 0.0, max_tokens: int = 2000) -> Completion:
+def call_model(cfg: ModelConfig, messages: list[dict], temperature: float = 0.0, max_tokens: int = 4000) -> Completion:
     """Appelle n'importe quel modèle (local ou API) et mesure latence, tokens et coût."""
     kwargs = {"model": cfg.model_id, "messages": messages, "max_tokens": max_tokens}   # paramètres communs
     if cfg.send_temperature:                           # seulement si le modèle accepte la température choisie
@@ -61,6 +62,7 @@ def call_model(cfg: ModelConfig, messages: list[dict], temperature: float = 0.0,
         completion_tokens=usage.completion_tokens,
         latency_s=latency,
         cost_usd=cost_usd(cfg, usage.prompt_tokens, usage.completion_tokens),
+        finish_reason=response.choices[0].finish_reason or "",   # pour repérer les réponses coupées
     )
 
 
