@@ -1,6 +1,6 @@
 # slm-plc-bench
 
-> 🚧 **Work in progress.** The project is being built step by step. The sections below describe the target scope; only the steps checked in the roadmap are done. No benchmark results on PLC code have been published yet.
+> 🚧 **Work in progress.** The project is being built step by step; only the steps checked in the roadmap are done. **First benchmark results are below** (5 tasks, 4 models). Next: repair loop and cascade, to see how far verification can lift the small models.
 
 **Can small, local language models write reliable PLC code, and at what cost compared to large models?**
 
@@ -26,8 +26,9 @@ Industrial automation tasks written in natural language, each with a reference s
 - tests of the tests: each scenario must reject plausible wrong programs
 
 ### 3. Models compared
-- small local models served with **Ollama** (e.g. `qwen2.5-coder:1.5b`, larger variants up to ~7B)
-- a large model through an OpenAI-compatible API, as the reference
+- small local models served with **Ollama**: `qwen2.5-coder:1.5b` and `qwen2.5-coder:7b`
+- cloud models through the Claude API's OpenAI-compatible endpoint: **Claude Haiku 5.5** (small and cheap) and **Claude Sonnet 5.5** (large, the reference)
+- the same client code and the same prompt for every model
 
 ### 4. Generation strategies
 - **single shot**: one attempt
@@ -46,6 +47,40 @@ Industrial automation tasks written in natural language, each with a reference s
 - an agent version with **LangGraph** and tools exposed through **MCP**
 
 ## Results so far
+
+### Step 4: first benchmark (5 tasks × 3 repeats, single shot, 5 December 2026)
+
+| Model | Runs on | Valid code | Task success | Median latency | Total cost | Cost per success |
+|---|---|---|---|---|---|---|
+| qwen2.5-coder:1.5b | laptop | 20 % | **0 %** | 0.8 s | $0 | n/a |
+| qwen2.5-coder:7b | laptop | 100 % | **20 %** | 2.2 s | $0 | $0 |
+| Claude Haiku 5.5 | API | 93 % | **87 %** | 3.6 s | $0.010 | $0.0007 |
+| Claude Sonnet 5.5 | API | 80 % | **80 %** | 2.4 s | $0.104 | $0.0087 |
+
+*Valid* = the code compiles and has the required interface. *Success* = it also passes every test scenario.
+
+What the numbers say:
+- **A large gap between local and cloud models in single shot.** The 1.5B model rarely writes valid Structured Text; the cloud models get the logic right almost every time.
+- **The 7B model is the dangerous case: 100 % valid, 20 % correct.** Its code compiles and looks right but behaves wrongly. Example: it reads the normally closed stop button as normally open, so the motor can never run. This is exactly one of the mutants written in step 2, which shows the mutants mimic real model errors.
+- **Haiku vs Sonnet is not a significant difference** (13 vs 12 successes out of 15), but Haiku is about **12× cheaper per successful task** on these tasks.
+
+### Error analysis before the final run
+
+The first trial gave Claude Haiku 40 %. Reading every failure showed that not all of them were model errors:
+
+| Cause | Example | Fix |
+|---|---|---|
+| Protocol | an answer cut at `max_tokens` (2,000) | limit raised to 4,000, `finish_reason` logged, truncated answers counted |
+| Judge | a scenario required the motor to restart when the emergency stop is released while Start is still held, which the spec did not state (and which is unsafe) | the scenario now tests only what the spec says |
+| Convention | Haiku often omitted `END_FUNCTION_BLOCK`, which CODESYS-style editors add automatically | the shared prompt now states the rule, for every model |
+| Model | Sonnet named a timer `tOn` while `TON` is a type: Structured Text is case-insensitive | kept as a real error |
+
+After these fixes, Haiku scored 100 % on the same trial. Every remaining failure in the table above was checked by hand and is a real model error.
+
+### Limitations
+- 5 tasks are too few to separate strong models (Haiku and Sonnet are near the ceiling); confidence intervals will be added in step 5.
+- The local models run at temperature 0 and give almost the same answer at every repeat, so their 15 runs are close to 5 independent ones. The Claude API's OpenAI-compatible endpoint rejects temperatures below 1 for these models, so Claude runs at its default temperature.
+- The verifier is a simulator for a subset of IEC 61131-3, not a vendor compiler.
 
 ### Step 1: local inference on an M4 Max (64 GB), Ollama, temperature 0
 
@@ -72,15 +107,17 @@ Detailed protocol and analysis: [`notes/etape1_mesures.md`](notes/etape1_mesures
 - [x] Step 0: project setup, local model served with Ollama through an OpenAI-compatible API
 - [x] Step 1: measuring local inference (throughput, time to first token, prefill vs decode, temperature) for 1.5B and 7B models
 - [x] Structured Text verifier and simulator: parser, semantic checks (declarations, types) and cycle-by-cycle execution with simulated timers
-- [ ] **Step 2 (in progress):** task format, task loader and scenario runner done; 5 tasks written (motor start/stop, tank filling, parts counter, motor feedback timeout, blinker), each with a reference solution, test scenarios and mutation tests (plausible wrong programs the scenarios must reject)
-- [ ] Benchmark runner and result logging
-- [ ] Single shot vs repair loop vs cascade
+- [x] Step 2: 5 tasks (motor start/stop, tank filling, parts counter, motor feedback timeout, blinker), each with a reference solution, test scenarios and 17 mutants (plausible wrong programs the scenarios must reject)
+- [x] Step 3: verifier that judges a raw model answer (extract, compile, interface, scenarios) and separates *valid* from *correct*
+- [x] Step 4: benchmark runner (local models + Claude API through one client), JSONL logging, first results and error analysis
+- [ ] **Step 5 (next):** confidence intervals and paired tests
+- [ ] Repair loop (verifier feedback) and cascade (small model first, escalation to a large one)
 - [ ] Metrics, statistics and report
 - [ ] Extensions (constrained generation, quantization, agents)
 
 ## Stack
 
-Python · Ollama · OpenAI-compatible API · pytest · Git
+Python · Ollama · Claude API (OpenAI-compatible endpoint) · pytest · Git
 
 Runs on an Apple Silicon laptop (M4 Max, 64 GB) for the local models.
 
