@@ -47,3 +47,9 @@ def test_mutant_is_valid_but_fails():
 def test_extract_code_without_fence():
     raw = "Here: FUNCTION_BLOCK FB_X\nEND_FUNCTION_BLOCK and some text"
     assert extract_code(raw) == "FUNCTION_BLOCK FB_X\nEND_FUNCTION_BLOCK"
+
+def test_case_insensitive_name_clash_has_a_clear_message():
+    code = MOTOR.reference.replace("END_VAR\n\nIF", "END_VAR\nVAR\n    tOn : TON;\nEND_VAR\n\nIF", 1)   # variable nommée comme le type TON
+    verdict = verify(as_model_answer(code), MOTOR)
+    assert verdict.stage == "parse"
+    assert "case-insensitive" in verdict.message                # le message explique le piège et la correction
