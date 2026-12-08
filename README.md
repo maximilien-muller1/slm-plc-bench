@@ -112,8 +112,33 @@ What the numbers say:
 
 **Checking the judge.** Failures were read by hand: the 1.5B and 7B failures are real errors (invented syntax, wrong logic), and across all Haiku and Sonnet runs only one behaviour failure remains, which contradicts an explicit line of the spec. One 14B answer uses `METHOD`, which is valid in IEC 61131-3 (3rd edition) but outside the subset the prompt allows: it is counted as a failure and listed as a limitation.
 
+### Step 5: how much of this is chance? (8 December 2026)
+
+95 % confidence intervals (Wilson) on 15 runs per configuration ([`scripts/stats.py`](scripts/stats.py)):
+
+| Configuration | Success | 95 % CI |
+|---|---|---|
+| Claude Haiku, single shot | 13/15 (87 %) | [62 %, 96 %] |
+| Claude Sonnet, single shot | 12/15 (80 %) | [55 %, 93 %] |
+| Qwen 32B, single shot | 9/15 (60 %) | [36 %, 80 %] |
+| Qwen 7B, best-of-5 | 5/15 (33 %) | [15 %, 58 %] |
+| Qwen 7B, single shot or repair loop | 3/15 (20 %) | [7 %, 45 %] |
+| Qwen 14B, single shot | 3/15 (20 %) | [7 %, 45 %] |
+| Qwen 1.5B, every strategy | 0/15 (0 %) | [0 %, 20 %] |
+
+Paired comparisons on the same 15 runs (exact McNemar test):
+
+| Comparison | Runs won only by A / only by B | p | Verdict |
+|---|---|---|---|
+| Qwen 7B single vs best-of-5 | 0 / 2 | 0.50 | not significant |
+| Qwen 32B vs Claude Haiku | 2 / 6 | 0.29 | not significant |
+| Qwen 1.5B vs Qwen 32B | 0 / 9 | 0.004 | significant |
+| Qwen 7B vs Claude Haiku | Haiku wins at least 10 more runs | ≤ 0.02 | significant |
+
+What survives: **small local models (≤ 14B) are clearly below the cloud models, and the 32B is clearly above the 1.5B.** What does not, yet: best-of-5 vs single shot, and 32B vs Haiku. A non-significant result is not proof of equality; it means 5 tasks are too few to tell. The intervals are also optimistic: repeats of the same task at temperature 0 are nearly identical, so the effective sample size is closer to 5 than 15. More tasks is the main next step for the benchmark.
+
 ### Limitations
-- 5 tasks are too few to separate strong models (Haiku and Sonnet are near the ceiling); confidence intervals will be added in step 5.
+- 5 tasks are too few to separate strong models (Haiku and Sonnet are near the ceiling); see step 5.
 - The local models run at temperature 0 and give almost the same answer at every repeat, so their 15 runs are close to 5 independent ones. The Claude API's OpenAI-compatible endpoint rejects temperatures below 1 for these models, so Claude runs at its default temperature.
 - The verifier is a simulator for a subset of IEC 61131-3, not a vendor compiler. Code outside the subset (e.g. `METHOD`) is rejected even when a vendor compiler would accept it.
 - With 15 runs per model, a gap such as 20 % vs 33 % is 3 vs 5 successes: it is a trend, not yet a significant result (step 5).
@@ -148,7 +173,8 @@ Detailed protocol and analysis: [`notes/etape1_mesures.md`](notes/etape1_mesures
 - [x] Step 3: verifier that judges a raw model answer (extract, compile, interface, scenarios) and separates *valid* from *correct*
 - [x] Step 4: benchmark runner (local models + Claude API through one client), JSONL logging, first results and error analysis
 - [x] Step 6: repair loop (full or compiler-only feedback), verifier-guided sampling (best-of-N), model size (1.5B to 32B), lenient re-scoring
-- [ ] **Step 5 (next):** confidence intervals and paired tests
+- [x] Step 5: Wilson confidence intervals and exact McNemar tests on paired runs
+- [ ] **Next:** more tasks (the main limit of every comparison above)
 - [ ] Knowledge levers for small models: few-shot example, light fine-tuning (LoRA)
 - [ ] Cascade (small model first, escalation to a large one when the verifier fails)
 - [ ] Metrics, statistics and report
