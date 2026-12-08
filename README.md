@@ -77,10 +77,47 @@ The first trial gave Claude Haiku 40 %. Reading every failure showed that not al
 
 After these fixes, Haiku scored 100 % on the same trial. Every remaining failure in the table above was checked by hand and is a real model error.
 
+### Step 6: can a local model be made good enough? (8 December 2026)
+
+**Lever 1: generation strategies on the same 7B model** (5 tasks × 3 repeats)
+
+| Strategy | Success | Median total latency | Note |
+|---|---|---|---|
+| Single shot, temperature 0 (step 4) | 20 % | 2.2 s | |
+| Repair loop, 3 attempts, failing scenario sent back | 20 % | 7.3 s | 12/12 failing loops stopped because the model returned the same code |
+| Repair loop, compiler error only | 20 % | 7.0 s | identical to full feedback: the content of the feedback is ignored |
+| Repair loop, retries at temperature 0.7 | 20 % | 7.3 s | 9/12 failing loops still repeated the code |
+| **Best-of-5, temperature 0.8 (verifier-guided sampling)** | **33 %** | 15.5 s | +13 points for ~7× the latency |
+
+The 1.5B model stays at 0 % with every strategy.
+
+**Lever 2: model size** (single shot, temperature 0, all models local except Haiku)
+
+| Model | Memory (Q4) | Valid code | Success | Success, missing `END_FUNCTION_BLOCK` added | Median latency |
+|---|---|---|---|---|---|
+| qwen2.5-coder:1.5b | ~1 GB | 20 % | 0 % | | 0.8 s |
+| qwen2.5-coder:7b | 4.7 GB | 100 % | 20 % | 20 % | 2.2 s |
+| qwen2.5-coder:14b | 9.0 GB | 40 % | 20 % | **40 %** | 5.3 s |
+| qwen2.5-coder:32b | 19 GB | 100 % | **60 %** | 60 % | 9.3 s |
+| Claude Haiku 5.5 (API) | | 93 % | 87 % | | 3.6 s |
+
+The last success column re-judges the same answers after adding a forgotten `END_FUNCTION_BLOCK` ([`scripts/rescore.py`](scripts/rescore.py)), to separate format errors from logic errors.
+
+What the numbers say:
+- **Self-repair does not work for small models here.** They do not use the feedback: they return the same code, whatever the feedback says. Reading the 1.5B answers explains why: it invents keywords (`START`, `PROCEDURE`), uses `TIME(0)` as a function and never uses a timer block. It lacks knowledge of the language, so pointing at an error does not help.
+- **Sampling helps a little, size helps a lot.** Best-of-5 brings the 7B from 20 % to 33 %; going to 32B brings it to 60 % in a single shot.
+- **The 14B looked worse than the 7B because of format, not logic.** 6 of its 15 answers omit `END_FUNCTION_BLOCK` (the CODESYS convention) despite the prompt; with the line added, it rises from 20 % to 40 %, and success increases with size (0 → 20 → 40 → 60 %). A free automatic post-fix recovers these answers.
+- **No local model solves task 04** (motor feedback with timeout and latched fault), the hardest one.
+- **The cheap cloud model still wins on this benchmark:** Haiku reaches 87 % for under $0.001 per successful task, while the best local model needs 19 GB of memory for 60 %.
+
+**Checking the judge.** Failures were read by hand: the 1.5B and 7B failures are real errors (invented syntax, wrong logic), and across all Haiku and Sonnet runs only one behaviour failure remains, which contradicts an explicit line of the spec. One 14B answer uses `METHOD`, which is valid in IEC 61131-3 (3rd edition) but outside the subset the prompt allows: it is counted as a failure and listed as a limitation.
+
 ### Limitations
 - 5 tasks are too few to separate strong models (Haiku and Sonnet are near the ceiling); confidence intervals will be added in step 5.
 - The local models run at temperature 0 and give almost the same answer at every repeat, so their 15 runs are close to 5 independent ones. The Claude API's OpenAI-compatible endpoint rejects temperatures below 1 for these models, so Claude runs at its default temperature.
-- The verifier is a simulator for a subset of IEC 61131-3, not a vendor compiler.
+- The verifier is a simulator for a subset of IEC 61131-3, not a vendor compiler. Code outside the subset (e.g. `METHOD`) is rejected even when a vendor compiler would accept it.
+- With 15 runs per model, a gap such as 20 % vs 33 % is 3 vs 5 successes: it is a trend, not yet a significant result (step 5).
+- The lenient re-scoring of best-of-N runs only re-judges the last sample of each task.
 
 ### Step 1: local inference on an M4 Max (64 GB), Ollama, temperature 0
 
@@ -110,8 +147,10 @@ Detailed protocol and analysis: [`notes/etape1_mesures.md`](notes/etape1_mesures
 - [x] Step 2: 5 tasks (motor start/stop, tank filling, parts counter, motor feedback timeout, blinker), each with a reference solution, test scenarios and 17 mutants (plausible wrong programs the scenarios must reject)
 - [x] Step 3: verifier that judges a raw model answer (extract, compile, interface, scenarios) and separates *valid* from *correct*
 - [x] Step 4: benchmark runner (local models + Claude API through one client), JSONL logging, first results and error analysis
+- [x] Step 6: repair loop (full or compiler-only feedback), verifier-guided sampling (best-of-N), model size (1.5B to 32B), lenient re-scoring
 - [ ] **Step 5 (next):** confidence intervals and paired tests
-- [ ] Repair loop (verifier feedback) and cascade (small model first, escalation to a large one)
+- [ ] Knowledge levers for small models: few-shot example, light fine-tuning (LoRA)
+- [ ] Cascade (small model first, escalation to a large one when the verifier fails)
 - [ ] Metrics, statistics and report
 - [ ] Extensions (constrained generation, quantization, agents)
 
