@@ -28,3 +28,64 @@ def test_cost_per_success_divides_by_successes():
     row = summarize(records)[0]
     assert row["success"] == 0.5
     assert row["cost_per_success_usd"] == 2.0          # 2 $ dépensés pour 1 succès, pas 1 $
+
+
+# --- Boucle de correction (étape 6) : on remplace le vrai modèle par un faux qui récite des réponses ---
+
+from slm_plc_bench.experiment import run_repair, summarize_repair   # la boucle et sa synthèse
+from slm_plc_bench.llm import Completion                           # ce que renvoie un appel
+
+FAKE = ModelConfig("fake", "fake", "url")              # configuration factice : aucun appel réseau
+TANK = next(t for t in TASKS if t.id.startswith("02")) # tâche du réservoir
+
+
+def scripted(*answers):
+    """Un faux modèle qui renvoie les réponses dans l'ordre et note les conversations reçues."""
+    seen = []                                          # conversations reçues, pour vérifier le retour envoyé
+    def call(cfg, messages, temperature=0.0):
+        seen.append(messages)
+        return Completion(answers[len(seen) - 1], 10, 5, 1.0, cost_usd=0.01, finish_reason="stop")
+    return call, seen
+
+
+def fence(code):
+    return f"```st\n{code}\n```"                       # habille le code comme un modèle le ferait
+
+
+def test_repair_succeeds_on_second_attempt_and_sends_feedback():
+    broken = "FUNCTION_BLOCK Oops"                     # 1er essai : code invalide
+    call, seen = scripted(fence(broken), fence(TANK.reference))   # 2e essai : la référence, qui passe
+    record = run_repair(FAKE, TANK, 0, max_attempts=3, call=call)
+    assert record["passed"] and record["success_at"] == 2
+    assert record["attempts_used"] == 2 and record["stop_reason"] == "passed"
+    assert record["cost_usd"] == 0.02 and record["latency_s"] == 2.0   # les coûts des 2 essais sont cumulés
+    second = seen[1]                                   # la conversation envoyée au 2e essai
+    assert second[-2]["role"] == "assistant"           # contient la réponse précédente
+    assert "rejected at stage" in second[-1]["content"]   # puis le retour du vérificateur
+
+
+def test_repair_stops_when_model_repeats_itself():
+    mutant = (Path(__file__).parent.parent / "tasks" / TANK.id / "mutants").glob("*.st")
+    wrong = next(iter(mutant)).read_text()             # un code valide mais faux
+    call, _ = scripted(fence(wrong), fence(wrong), fence(TANK.reference))
+    record = run_repair(FAKE, TANK, 0, max_attempts=3, call=call)
+    assert not record["passed"] and record["stop_reason"] == "repeated"
+    assert record["attempts_used"] == 2                # le 3e essai n'est jamais payé
+
+
+def test_compiler_feedback_hides_the_failing_scenario():
+    mutant = (Path(__file__).parent.parent / "tasks" / TANK.id / "mutants").glob("*.st")
+    wrong = next(iter(mutant)).read_text()
+    call, seen = scripted(fence(wrong), fence(TANK.reference))
+    run_repair(FAKE, TANK, 0, feedback="compiler", call=call)
+    assert "scenario" not in seen[1][-1]["content"].replace("behaviour tests", "")   # aucun détail de test fuité
+
+
+def test_summarize_repair_is_cumulative():
+    records = [                                        # réussi au 1er, réussi au 3e, échoué
+        {"model": "m", "passed": True, "success_at": 1, "attempts_used": 1, "latency_s": 1.0, "cost_usd": 0.0},
+        {"model": "m", "passed": True, "success_at": 3, "attempts_used": 3, "latency_s": 3.0, "cost_usd": 0.0},
+        {"model": "m", "passed": False, "success_at": None, "attempts_used": 3, "latency_s": 3.0, "cost_usd": 0.0},
+    ]
+    row = summarize_repair(records, 3)[0]
+    assert row["success_at"] == [1 / 3, 1 / 3, 2 / 3]  # 33 % après 1 essai, toujours 33 % après 2, 67 % après 3
