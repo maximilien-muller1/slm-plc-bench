@@ -81,8 +81,12 @@ def _normalized(code: str | None) -> str:
 
 
 def run_repair(cfg: ModelConfig, task: Task, repeat: int, max_attempts: int = 3,
-               feedback: str = "full", temperature: float = 0.0, call=call_model) -> dict:
-    """Jusqu'à max_attempts essais dans la même conversation ; s'arrête au premier succès."""
+               feedback: str = "full", temperature: float = 0.0, call=call_model,
+               retry_temperature: float | None = None) -> dict:
+    """Jusqu'à max_attempts essais dans la même conversation ; s'arrête au premier succès.
+
+    retry_temperature : température des essais 2, 3... (None = la même qu'au 1er essai).
+    À 0, un petit modèle a tendance à recopier son code : un peu de hasard l'aide à en sortir."""
     messages = task_messages(task)                     # conversation de départ : règles + tâche
     seen = set()                                       # codes déjà proposés (normalisés)
     attempts = []                                      # une entrée par essai, pour l'analyse
@@ -90,14 +94,16 @@ def run_repair(cfg: ModelConfig, task: Task, repeat: int, max_attempts: int = 3,
     latency = cost = 0.0                               # totaux de temps et d'argent
     stop = "budget"                                    # raison d'arrêt par défaut : budget épuisé
     for attempt in range(1, max_attempts + 1):         # essais numérotés 1, 2, 3
-        completion = call(cfg, messages, temperature)  # le modèle répond (call est remplaçable dans les tests)
+        temp = temperature if attempt == 1 or retry_temperature is None else retry_temperature   # 1er essai : température de base
+        completion = call(cfg, messages, temp)         # le modèle répond (call est remplaçable dans les tests)
         verdict = verify(completion.text, task)        # le vérificateur juge
         tokens_in += completion.prompt_tokens          # on cumule tout : chaque essai coûte
         tokens_out += completion.completion_tokens
         latency += completion.latency_s
         cost += completion.cost_usd
-        attempts.append({"stage": verdict.stage, "passed": verdict.passed,
-                         "finish_reason": completion.finish_reason})
+        attempts.append({"stage": verdict.stage, "passed": verdict.passed,   # on garde CHAQUE essai pour l'analyse d'erreurs
+                         "message": verdict.message, "temperature": temp,
+                         "finish_reason": completion.finish_reason, "answer": completion.text})
         if verdict.passed:                             # réussi : on s'arrête
             stop = "passed"
             break
@@ -113,6 +119,7 @@ def run_repair(cfg: ModelConfig, task: Task, repeat: int, max_attempts: int = 3,
     return {
         "model": cfg.name, "task": task.id, "difficulty": task.difficulty, "repeat": repeat,
         "strategy": "repair", "feedback": feedback, "max_attempts": max_attempts,
+        "retry_temperature": retry_temperature,
         "valid": verdict.valid, "passed": verdict.passed, "stage": verdict.stage,   # verdict du DERNIER essai
         "success_at": attempt if verdict.passed else None,   # numéro de l'essai réussi, None si échec
         "attempts_used": len(attempts), "stop_reason": stop, "attempts": attempts,
@@ -122,6 +129,43 @@ def run_repair(cfg: ModelConfig, task: Task, repeat: int, max_attempts: int = 3,
         "latency_s": round(latency, 3), "cost_usd": cost,   # totaux de TOUS les essais
         "finish_reason": completion.finish_reason,
         "answer": completion.text,                     # dernière réponse
+    }
+
+
+def run_best_of_n(cfg: ModelConfig, task: Task, repeat: int, n: int = 5,
+                  temperature: float = 0.8, call=call_model) -> dict:
+    """Échantillonnage guidé par vérification : jusqu'à n réponses INDÉPENDANTES, on garde la première qui passe.
+
+    Différence avec la boucle de correction : pas de conversation, pas de retour au modèle.
+    On compte sur le hasard (température > 0) pour obtenir des réponses différentes, et sur le vérificateur pour trier."""
+    messages = task_messages(task)                     # toujours la même question
+    attempts = []                                      # une entrée par échantillon
+    tokens_in = tokens_out = 0
+    latency = cost = 0.0
+    for attempt in range(1, n + 1):                    # échantillons numérotés 1..n
+        completion = call(cfg, messages, temperature)  # nouvelle réponse tirée au hasard
+        verdict = verify(completion.text, task)        # le vérificateur trie
+        tokens_in += completion.prompt_tokens          # chaque échantillon coûte
+        tokens_out += completion.completion_tokens
+        latency += completion.latency_s
+        cost += completion.cost_usd
+        attempts.append({"stage": verdict.stage, "passed": verdict.passed, "message": verdict.message,
+                         "finish_reason": completion.finish_reason, "answer": completion.text})
+        if verdict.passed:                             # un échantillon correct suffit : on arrête de payer
+            break
+    return {
+        "model": cfg.name, "task": task.id, "difficulty": task.difficulty, "repeat": repeat,
+        "strategy": "best_of_n", "n": n, "temperature": temperature,
+        "valid": verdict.valid, "passed": verdict.passed, "stage": verdict.stage,
+        "success_at": attempt if verdict.passed else None,   # numéro du premier échantillon correct
+        "attempts_used": len(attempts), "stop_reason": "passed" if verdict.passed else "budget",
+        "attempts": attempts,
+        "scenarios_passed": verdict.scenarios_passed, "scenarios_total": verdict.scenarios_total,
+        "message": verdict.message,
+        "prompt_tokens": tokens_in, "completion_tokens": tokens_out,
+        "latency_s": round(latency, 3), "cost_usd": cost,
+        "finish_reason": completion.finish_reason,
+        "answer": completion.text,
     }
 
 

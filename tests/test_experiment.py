@@ -89,3 +89,21 @@ def test_summarize_repair_is_cumulative():
     ]
     row = summarize_repair(records, 3)[0]
     assert row["success_at"] == [1 / 3, 1 / 3, 2 / 3]  # 33 % après 1 essai, toujours 33 % après 2, 67 % après 3
+
+
+def test_best_of_n_keeps_first_passing_sample():
+    from slm_plc_bench.experiment import run_best_of_n
+    call, seen = scripted("no code", fence(TANK.reference), fence(TANK.reference))
+    record = run_best_of_n(FAKE, TANK, 0, n=5, call=call)
+    assert record["passed"] and record["success_at"] == 2
+    assert len(seen) == 2                              # on s'arrête au premier succès : le 3e tirage n'est pas payé
+    assert all(len(m) == 2 for m in seen)              # tirages indépendants : jamais de retour ajouté à la conversation
+
+
+def test_retry_temperature_applies_from_second_attempt():
+    temps = []                                         # températures reçues par le faux modèle
+    def call(cfg, messages, temperature=0.0):
+        temps.append(temperature)
+        return Completion("no code" if len(temps) == 1 else fence(TANK.reference), 10, 5, 1.0)
+    run_repair(FAKE, TANK, 0, call=call, retry_temperature=0.7)
+    assert temps == [0.0, 0.7]                         # 1er essai à 0, la relance à 0,7
