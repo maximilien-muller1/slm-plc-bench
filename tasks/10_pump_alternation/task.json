@@ -1,0 +1,105 @@
+{
+    "id": "10_pump_alternation",
+    "difficulty": "easy",
+    "fb_name": "FB_PumpAlternation",
+    "inputs": {
+        "Demand": "BOOL"
+    },
+    "outputs": {
+        "Pump1": "BOOL",
+        "Pump2": "BOOL"
+    },
+    "cycle_ms": 10,
+    "scenarios": [
+        {
+            "name": "pumps_alternate",
+            "steps": [
+                {
+                    "set": {
+                        "Demand": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Pump1": false,
+                        "Pump2": false
+                    }
+                },
+                {
+                    "set": {
+                        "Demand": true
+                    },
+                    "expect": {
+                        "Pump1": true,
+                        "Pump2": false
+                    }
+                },
+                {
+                    "cycles": 7,
+                    "expect": {
+                        "Pump1": true,
+                        "Pump2": false
+                    }
+                },
+                {
+                    "cycles": 6,
+                    "expect": {
+                        "Pump1": true,
+                        "Pump2": false
+                    }
+                },
+                {
+                    "set": {
+                        "Demand": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Pump1": false,
+                        "Pump2": false
+                    }
+                },
+                {
+                    "set": {
+                        "Demand": true
+                    },
+                    "expect": {
+                        "Pump1": false,
+                        "Pump2": true
+                    }
+                },
+                {
+                    "cycles": 7,
+                    "expect": {
+                        "Pump1": false,
+                        "Pump2": true
+                    }
+                },
+                {
+                    "cycles": 6,
+                    "expect": {
+                        "Pump1": false,
+                        "Pump2": true
+                    }
+                },
+                {
+                    "set": {
+                        "Demand": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Pump1": false,
+                        "Pump2": false
+                    }
+                },
+                {
+                    "set": {
+                        "Demand": true
+                    },
+                    "expect": {
+                        "Pump1": true,
+                        "Pump2": false
+                    }
+                }
+            ]
+        }
+    ]
+}

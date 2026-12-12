@@ -1,0 +1,98 @@
+{
+    "id": "14_run_time_counter",
+    "difficulty": "medium",
+    "fb_name": "FB_RunTimeCounter",
+    "inputs": {
+        "Running": "BOOL",
+        "ResetService": "BOOL",
+        "LimitSeconds": "DINT"
+    },
+    "outputs": {
+        "RunSeconds": "DINT",
+        "ServiceDue": "BOOL"
+    },
+    "cycle_ms": 10,
+    "scenarios": [
+        {
+            "name": "counts_running_seconds_across_stops",
+            "steps": [
+                {
+                    "set": {
+                        "Running": false,
+                        "ResetService": false,
+                        "LimitSeconds": 5
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "RunSeconds": 0,
+                        "ServiceDue": false
+                    }
+                },
+                {
+                    "set": {
+                        "Running": true
+                    },
+                    "for_ms": 3500,
+                    "expect": {
+                        "RunSeconds": 3,
+                        "ServiceDue": false
+                    }
+                },
+                {
+                    "set": {
+                        "Running": false
+                    },
+                    "for_ms": 2000,
+                    "expect": {
+                        "RunSeconds": 3
+                    }
+                },
+                {
+                    "set": {
+                        "Running": true
+                    },
+                    "for_ms": 2500,
+                    "expect": {
+                        "RunSeconds": 5,
+                        "ServiceDue": true
+                    }
+                }
+            ]
+        },
+        {
+            "name": "reset_after_service",
+            "steps": [
+                {
+                    "set": {
+                        "Running": true,
+                        "ResetService": false,
+                        "LimitSeconds": 2
+                    },
+                    "for_ms": 2500,
+                    "expect": {
+                        "ServiceDue": true
+                    }
+                },
+                {
+                    "set": {
+                        "ResetService": true
+                    },
+                    "expect": {
+                        "RunSeconds": 0,
+                        "ServiceDue": false
+                    }
+                },
+                {
+                    "set": {
+                        "ResetService": false
+                    },
+                    "for_ms": 1500,
+                    "expect": {
+                        "RunSeconds": 1,
+                        "ServiceDue": false
+                    }
+                }
+            ]
+        }
+    ]
+}

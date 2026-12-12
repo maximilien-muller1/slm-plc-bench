@@ -1,0 +1,287 @@
+{
+    "id": "13_up_down_counter",
+    "difficulty": "easy",
+    "fb_name": "FB_UpDownCounter",
+    "inputs": {
+        "Up": "BOOL",
+        "Down": "BOOL",
+        "Reset": "BOOL",
+        "Max": "INT"
+    },
+    "outputs": {
+        "Count": "INT",
+        "AtMax": "BOOL",
+        "AtZero": "BOOL"
+    },
+    "cycle_ms": 10,
+    "scenarios": [
+        {
+            "name": "count_up_to_the_limit",
+            "steps": [
+                {
+                    "set": {
+                        "Up": false,
+                        "Down": false,
+                        "Reset": false,
+                        "Max": 3
+                    },
+                    "cycles": 2,
+                    "expect": {
+                        "Count": 0,
+                        "AtZero": true,
+                        "AtMax": false
+                    }
+                },
+                {
+                    "set": {
+                        "Up": true
+                    }
+                },
+                {
+                    "set": {
+                        "Up": false
+                    }
+                },
+                {
+                    "set": {
+                        "Up": true
+                    }
+                },
+                {
+                    "set": {
+                        "Up": false
+                    }
+                },
+                {
+                    "expect": {
+                        "Count": 2,
+                        "AtMax": false,
+                        "AtZero": false
+                    }
+                },
+                {
+                    "set": {
+                        "Up": true
+                    }
+                },
+                {
+                    "set": {
+                        "Up": false
+                    }
+                },
+                {
+                    "set": {
+                        "Up": true
+                    }
+                },
+                {
+                    "set": {
+                        "Up": false
+                    }
+                },
+                {
+                    "set": {
+                        "Up": true
+                    }
+                },
+                {
+                    "set": {
+                        "Up": false
+                    }
+                },
+                {
+                    "expect": {
+                        "Count": 3,
+                        "AtMax": true
+                    }
+                }
+            ]
+        },
+        {
+            "name": "count_down_to_zero",
+            "steps": [
+                {
+                    "set": {
+                        "Up": false,
+                        "Down": false,
+                        "Reset": false,
+                        "Max": 5
+                    },
+                    "cycles": 2,
+                    "expect": {
+                        "Count": 0
+                    }
+                },
+                {
+                    "set": {
+                        "Up": true
+                    }
+                },
+                {
+                    "set": {
+                        "Up": false
+                    }
+                },
+                {
+                    "set": {
+                        "Up": true
+                    }
+                },
+                {
+                    "set": {
+                        "Up": false
+                    }
+                },
+                {
+                    "set": {
+                        "Down": true
+                    }
+                },
+                {
+                    "set": {
+                        "Down": false
+                    }
+                },
+                {
+                    "expect": {
+                        "Count": 1
+                    }
+                },
+                {
+                    "set": {
+                        "Down": true
+                    }
+                },
+                {
+                    "set": {
+                        "Down": false
+                    }
+                },
+                {
+                    "set": {
+                        "Down": true
+                    }
+                },
+                {
+                    "set": {
+                        "Down": false
+                    }
+                },
+                {
+                    "set": {
+                        "Down": true
+                    }
+                },
+                {
+                    "set": {
+                        "Down": false
+                    }
+                },
+                {
+                    "expect": {
+                        "Count": 0,
+                        "AtZero": true
+                    }
+                }
+            ]
+        },
+        {
+            "name": "held_button_counts_once",
+            "steps": [
+                {
+                    "set": {
+                        "Up": false,
+                        "Down": false,
+                        "Reset": false,
+                        "Max": 5
+                    },
+                    "cycles": 2,
+                    "expect": {
+                        "Count": 0
+                    }
+                },
+                {
+                    "set": {
+                        "Up": true
+                    },
+                    "cycles": 20,
+                    "expect": {
+                        "Count": 1
+                    }
+                }
+            ]
+        },
+        {
+            "name": "simultaneous_presses_and_reset",
+            "steps": [
+                {
+                    "set": {
+                        "Up": false,
+                        "Down": false,
+                        "Reset": false,
+                        "Max": 5
+                    },
+                    "cycles": 2,
+                    "expect": {
+                        "Count": 0
+                    }
+                },
+                {
+                    "set": {
+                        "Up": true
+                    }
+                },
+                {
+                    "set": {
+                        "Up": false
+                    }
+                },
+                {
+                    "set": {
+                        "Up": true
+                    }
+                },
+                {
+                    "set": {
+                        "Up": false
+                    }
+                },
+                {
+                    "set": {
+                        "Up": true,
+                        "Down": true
+                    },
+                    "expect": {
+                        "Count": 2
+                    }
+                },
+                {
+                    "set": {
+                        "Up": false,
+                        "Down": false
+                    },
+                    "expect": {
+                        "Count": 2
+                    }
+                },
+                {
+                    "set": {
+                        "Reset": true
+                    },
+                    "expect": {
+                        "Count": 0,
+                        "AtZero": true
+                    }
+                },
+                {
+                    "set": {
+                        "Up": true
+                    },
+                    "expect": {
+                        "Count": 0
+                    }
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,203 @@
+{
+    "id": "07_alarm_ack",
+    "difficulty": "medium",
+    "fb_name": "FB_AlarmAck",
+    "inputs": {
+        "Fault": "BOOL",
+        "Ack": "BOOL"
+    },
+    "outputs": {
+        "Horn": "BOOL",
+        "Light": "BOOL"
+    },
+    "cycle_ms": 10,
+    "scenarios": [
+        {
+            "name": "raise_acknowledge_clear",
+            "steps": [
+                {
+                    "set": {
+                        "Fault": false,
+                        "Ack": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Horn": false,
+                        "Light": false
+                    }
+                },
+                {
+                    "set": {
+                        "Fault": true
+                    },
+                    "expect": {
+                        "Horn": true,
+                        "Light": true
+                    }
+                },
+                {
+                    "cycles": 5,
+                    "expect": {
+                        "Horn": true,
+                        "Light": true
+                    }
+                },
+                {
+                    "set": {
+                        "Ack": true
+                    },
+                    "expect": {
+                        "Horn": false,
+                        "Light": true
+                    }
+                },
+                {
+                    "set": {
+                        "Ack": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Horn": false,
+                        "Light": true
+                    }
+                },
+                {
+                    "set": {
+                        "Fault": false
+                    },
+                    "expect": {
+                        "Horn": false,
+                        "Light": false
+                    }
+                }
+            ]
+        },
+        {
+            "name": "fault_gone_before_ack_keeps_alarm",
+            "steps": [
+                {
+                    "set": {
+                        "Fault": false,
+                        "Ack": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Horn": false,
+                        "Light": false
+                    }
+                },
+                {
+                    "set": {
+                        "Fault": true
+                    },
+                    "expect": {
+                        "Horn": true,
+                        "Light": true
+                    }
+                },
+                {
+                    "set": {
+                        "Fault": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Horn": true,
+                        "Light": true
+                    }
+                },
+                {
+                    "set": {
+                        "Ack": true
+                    },
+                    "expect": {
+                        "Horn": false,
+                        "Light": false
+                    }
+                }
+            ]
+        },
+        {
+            "name": "held_ack_does_not_acknowledge_new_alarm",
+            "steps": [
+                {
+                    "set": {
+                        "Fault": false,
+                        "Ack": true
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Horn": false,
+                        "Light": false
+                    }
+                },
+                {
+                    "set": {
+                        "Fault": true
+                    },
+                    "expect": {
+                        "Horn": true,
+                        "Light": true
+                    }
+                },
+                {
+                    "cycles": 5,
+                    "expect": {
+                        "Horn": true,
+                        "Light": true
+                    }
+                }
+            ]
+        },
+        {
+            "name": "new_fault_raises_again",
+            "steps": [
+                {
+                    "set": {
+                        "Fault": false,
+                        "Ack": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Horn": false
+                    }
+                },
+                {
+                    "set": {
+                        "Fault": true
+                    },
+                    "expect": {
+                        "Horn": true
+                    }
+                },
+                {
+                    "set": {
+                        "Ack": true
+                    },
+                    "expect": {
+                        "Horn": false
+                    }
+                },
+                {
+                    "set": {
+                        "Ack": false,
+                        "Fault": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Horn": false,
+                        "Light": false
+                    }
+                },
+                {
+                    "set": {
+                        "Fault": true
+                    },
+                    "expect": {
+                        "Horn": true,
+                        "Light": true
+                    }
+                }
+            ]
+        }
+    ]
+}

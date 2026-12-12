@@ -1,0 +1,116 @@
+{
+    "id": "11_high_level_alarm",
+    "difficulty": "medium",
+    "fb_name": "FB_HighLevelAlarm",
+    "inputs": {
+        "Level": "REAL"
+    },
+    "outputs": {
+        "HighAlarm": "BOOL"
+    },
+    "cycle_ms": 10,
+    "scenarios": [
+        {
+            "name": "alarm_after_two_seconds_with_hysteresis",
+            "steps": [
+                {
+                    "set": {
+                        "Level": 50.0
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "HighAlarm": false
+                    }
+                },
+                {
+                    "set": {
+                        "Level": 95.0
+                    },
+                    "for_ms": 1800,
+                    "expect": {
+                        "HighAlarm": false
+                    }
+                },
+                {
+                    "for_ms": 400,
+                    "expect": {
+                        "HighAlarm": true
+                    }
+                },
+                {
+                    "set": {
+                        "Level": 87.0
+                    },
+                    "for_ms": 3000,
+                    "expect": {
+                        "HighAlarm": true
+                    }
+                },
+                {
+                    "set": {
+                        "Level": 84.0
+                    },
+                    "expect": {
+                        "HighAlarm": false
+                    }
+                },
+                {
+                    "set": {
+                        "Level": 87.0
+                    },
+                    "for_ms": 3000,
+                    "expect": {
+                        "HighAlarm": false
+                    }
+                }
+            ]
+        },
+        {
+            "name": "short_peaks_are_ignored",
+            "steps": [
+                {
+                    "set": {
+                        "Level": 50.0
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "HighAlarm": false
+                    }
+                },
+                {
+                    "set": {
+                        "Level": 95.0
+                    },
+                    "for_ms": 1500,
+                    "expect": {
+                        "HighAlarm": false
+                    }
+                },
+                {
+                    "set": {
+                        "Level": 89.0
+                    },
+                    "for_ms": 100,
+                    "expect": {
+                        "HighAlarm": false
+                    }
+                },
+                {
+                    "set": {
+                        "Level": 95.0
+                    },
+                    "for_ms": 1500,
+                    "expect": {
+                        "HighAlarm": false
+                    }
+                },
+                {
+                    "for_ms": 800,
+                    "expect": {
+                        "HighAlarm": true
+                    }
+                }
+            ]
+        }
+    ]
+}

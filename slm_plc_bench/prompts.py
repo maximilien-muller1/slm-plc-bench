@@ -74,12 +74,19 @@ END_FUNCTION_BLOCK
 PROMPTS = ("zero-shot", "few-shot")                    # les deux variantes de prompt
 
 
-def task_messages(task: Task, prompt: str = "zero-shot") -> list[dict]:
-    """Les messages envoyés au modèle pour une tâche : règles + (exemple résolu) + spécification + interface."""
-    user = (f"{task.spec}\n\nRequired interface:\n{interface_text(task)}\n\n"
+def build_messages(spec: str, interface: str, prompt: str = "zero-shot") -> list[dict]:
+    """Les messages envoyés au modèle : règles + (exemple résolu) + spécification + interface.
+
+    Séparée de task_messages pour que l'agent (qui lit la tâche via MCP) envoie EXACTEMENT le même prompt."""
+    user = (f"{spec}\n\nRequired interface:\n{interface}\n\n"
             "You may add internal variables in a VAR section.")
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]   # les règles, toujours en premier
     if prompt == "few-shot":                           # un faux échange déjà « réussi » : question puis bonne réponse
         messages += [{"role": "user", "content": EXAMPLE_SPEC},
                      {"role": "assistant", "content": EXAMPLE_ANSWER}]
     return messages + [{"role": "user", "content": user}]   # puis la vraie tâche
+
+
+def task_messages(task: Task, prompt: str = "zero-shot") -> list[dict]:
+    """Les messages pour une tâche du benchmark."""
+    return build_messages(task.spec, interface_text(task), prompt)

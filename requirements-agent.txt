@@ -1,0 +1,4 @@
+# Dépendances de l'agent (étape 10) : LangGraph pour le graphe, SDK MCP (2.x) pour le serveur d'outils.
+langgraph
+mcp>=2.3,<3
+matplotlib

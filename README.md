@@ -1,5 +1,7 @@
 # slm-plc-bench
 
+[![tests](https://github.com/maximilien-muller1/slm-plc-bench/actions/workflows/tests.yml/badge.svg)](https://github.com/maximilien-muller1/slm-plc-bench/actions/workflows/tests.yml)
+
 **Can small, local language models write reliable PLC code, and at what cost compared to large models?**
 
 `slm-plc-bench` is a benchmark for generating **IEC 61131-3 Structured Text** (the language of industrial controllers) with language models. It compares **small open-weight models running locally** with **cloud models**. Every generated program is compiled and simulated against test scenarios, so the comparison measures code that actually works, not code that only looks right.
@@ -23,11 +25,30 @@ Industrial engineering assistants built on large cloud models are expensive and 
 
 ## What is in the repository
 
-- **Tasks** ([`tasks/`](tasks/)): 5 industrial automation tasks in natural language (motor start/stop with a normally closed stop, tank filling with hysteresis, parts counter with edge detection, motor feedback timeout with a latched fault, blinker), each with a reference solution, test scenarios and **17 mutants** (plausible wrong programs the scenarios must reject).
+- **Tasks** ([`tasks/`](tasks/)): 15 industrial automation tasks in natural language, from easy to hard: motor start/stop with a normally closed stop, tank filling with hysteresis, parts counter, motor feedback timeout with a latched fault, blinker, two-hand safety control, alarm with acknowledgement, star-delta starter, traffic light, pump alternation, delayed high-level alarm, contact debounce, up/down counter with limits, running-time counter for maintenance, guard-door interlock. Each has a reference solution, test scenarios and plausible wrong programs (**51 mutants** in total) that the scenarios must reject.
 - **Verifier** ([`slm_plc_bench/verify.py`](slm_plc_bench/verify.py), [`slm_plc_bench/st/`](slm_plc_bench/st/)): extraction, parsing, type checks, interface check, then cycle-by-cycle simulation with simulated timers. No vendor software needed.
 - **Strategies** ([`slm_plc_bench/experiment.py`](slm_plc_bench/experiment.py), [`slm_plc_bench/cascade.py`](slm_plc_bench/cascade.py)): single shot, zero-shot or few-shot prompt, repair loop (full or compiler-only feedback), best-of-N verifier-guided sampling, local-to-cloud cascade.
 - **Analysis scripts** ([`scripts/`](scripts/)): experiment runner (JSONL logs), lenient re-scoring, confidence intervals and McNemar tests, cascade simulation. All analyses re-read the logs; none calls a model again.
-- **Tests**: 56 pytest tests, including tests of the tests (every reference passes, every mutant fails).
+- **MCP server and LangGraph agent** ([`slm_plc_bench/mcp_server.py`](slm_plc_bench/mcp_server.py), [`slm_plc_bench/agent.py`](slm_plc_bench/agent.py)): the verifier is exposed as Model Context Protocol tools (`list_tasks`, `get_task`, `compile_code`, `check_code`); a LangGraph agent generates with a local model, calls the verifier through MCP, and repairs or escalates to the cloud.
+- **Tests**: about 120 pytest tests, run on every push by GitHub Actions, including tests of the tests (every reference passes, every mutant fails).
+
+## Use the verifier from any MCP client
+
+```bash
+pip install -r requirements-agent.txt
+python -m slm_plc_bench.mcp_server          # stdio MCP server
+python -m scripts.run_agent --local qwen-32b --cloud claude-haiku --trigger tests --prompt few-shot
+```
+
+To give the tools to Claude Desktop, add to its `claude_desktop_config.json` (adapt the paths):
+
+```json
+{"mcpServers": {"slm-plc-bench": {
+  "command": "/path/to/slm-plc-bench/.venv/bin/python",
+  "args": ["-m", "slm_plc_bench.mcp_server"],
+  "cwd": "/path/to/slm-plc-bench"}}}
+```
+
 
 ## Detailed results
 
@@ -201,9 +222,9 @@ Detailed protocol and analysis: [`notes/etape1_mesures.md`](notes/etape1_mesures
 - [x] Step 7: simulated cascade (local model first, escalation to Claude Haiku) with a tests or compiler trigger
 - [x] Step 8: few-shot prompt variant (one solved example teaching the syntax)
 - [x] Step 9: key findings, interview summary ([`notes/pitch.md`](notes/pitch.md))
-- [ ] **Next:** more tasks (the main limit of every comparison above)
+- [x] Step 10: 10 more tasks (15 in total, 51 mutants), quantization variants (Q8 vs Q4), verifier as an MCP server, LangGraph agent, charts, continuous integration (results of the 15-task run: in progress)
+- [ ] **Next:** more tasks again, and grammar-constrained generation
 - [ ] Light fine-tuning (LoRA) of a small model on Structured Text
-- [ ] Extensions (constrained generation, quantization, agents)
 
 ## Stack
 

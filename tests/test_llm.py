@@ -1,5 +1,20 @@
+import urllib.request                                    # pour savoir si le serveur Ollama tourne
+
+import pytest
+
 from slm_plc_bench.llm import complete                   # importe ta fonction depuis ton paquet
 
+
+def ollama_running() -> bool:
+    """Vrai si le serveur Ollama local répond (faux en intégration continue, où il n'y a pas de modèle)."""
+    try:
+        urllib.request.urlopen("http://localhost:11434", timeout=1)
+        return True
+    except OSError:
+        return False
+
+
+@pytest.mark.skipif(not ollama_running(), reason="needs a local Ollama server")
 def test_complete_returns_text_and_tokens():             # pytest exécute toute fonction qui commence par test_
     result = complete(                                   # un vrai appel au modèle local
         "qwen2.5-coder:1.5b",                            # nom du modèle

@@ -1,0 +1,130 @@
+{
+    "id": "09_traffic_light",
+    "difficulty": "hard",
+    "fb_name": "FB_TrafficLight",
+    "inputs": {
+        "Enable": "BOOL"
+    },
+    "outputs": {
+        "Red": "BOOL",
+        "Yellow": "BOOL",
+        "Green": "BOOL"
+    },
+    "cycle_ms": 10,
+    "scenarios": [
+        {
+            "name": "full_cycle",
+            "steps": [
+                {
+                    "set": {
+                        "Enable": true
+                    },
+                    "expect": {
+                        "Green": true,
+                        "Yellow": false,
+                        "Red": false
+                    }
+                },
+                {
+                    "for_ms": 4800,
+                    "expect": {
+                        "Green": true,
+                        "Yellow": false,
+                        "Red": false
+                    }
+                },
+                {
+                    "for_ms": 400,
+                    "expect": {
+                        "Green": false,
+                        "Yellow": true,
+                        "Red": false
+                    }
+                },
+                {
+                    "for_ms": 1500,
+                    "expect": {
+                        "Green": false,
+                        "Yellow": true,
+                        "Red": false
+                    }
+                },
+                {
+                    "for_ms": 400,
+                    "expect": {
+                        "Green": false,
+                        "Yellow": false,
+                        "Red": true
+                    }
+                },
+                {
+                    "for_ms": 4600,
+                    "expect": {
+                        "Green": false,
+                        "Yellow": false,
+                        "Red": true
+                    }
+                },
+                {
+                    "for_ms": 400,
+                    "expect": {
+                        "Green": true,
+                        "Yellow": false,
+                        "Red": false
+                    }
+                }
+            ]
+        },
+        {
+            "name": "disabled_shows_yellow_and_restarts_green",
+            "steps": [
+                {
+                    "set": {
+                        "Enable": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Green": false,
+                        "Yellow": true,
+                        "Red": false
+                    }
+                },
+                {
+                    "set": {
+                        "Enable": true
+                    },
+                    "expect": {
+                        "Green": true
+                    }
+                },
+                {
+                    "for_ms": 8000,
+                    "expect": {
+                        "Red": true
+                    }
+                },
+                {
+                    "set": {
+                        "Enable": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Green": false,
+                        "Yellow": true,
+                        "Red": false
+                    }
+                },
+                {
+                    "set": {
+                        "Enable": true
+                    },
+                    "expect": {
+                        "Green": true,
+                        "Yellow": false,
+                        "Red": false
+                    }
+                }
+            ]
+        }
+    ]
+}

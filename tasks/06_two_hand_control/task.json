@@ -1,0 +1,207 @@
+{
+    "id": "06_two_hand_control",
+    "difficulty": "hard",
+    "fb_name": "FB_TwoHandControl",
+    "inputs": {
+        "Left": "BOOL",
+        "Right": "BOOL"
+    },
+    "outputs": {
+        "Press": "BOOL"
+    },
+    "cycle_ms": 10,
+    "scenarios": [
+        {
+            "name": "simultaneous_press_then_release_one_hand",
+            "steps": [
+                {
+                    "set": {
+                        "Left": false,
+                        "Right": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Press": false
+                    }
+                },
+                {
+                    "set": {
+                        "Left": true,
+                        "Right": true
+                    },
+                    "expect": {
+                        "Press": true
+                    }
+                },
+                {
+                    "for_ms": 2000,
+                    "expect": {
+                        "Press": true
+                    }
+                },
+                {
+                    "set": {
+                        "Right": false
+                    },
+                    "expect": {
+                        "Press": false
+                    }
+                },
+                {
+                    "set": {
+                        "Right": true
+                    },
+                    "cycles": 5,
+                    "expect": {
+                        "Press": false
+                    }
+                },
+                {
+                    "set": {
+                        "Left": false,
+                        "Right": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Press": false
+                    }
+                },
+                {
+                    "set": {
+                        "Left": true,
+                        "Right": true
+                    },
+                    "expect": {
+                        "Press": true
+                    }
+                }
+            ]
+        },
+        {
+            "name": "quick_regrip_needs_both_hands_released",
+            "steps": [
+                {
+                    "set": {
+                        "Left": false,
+                        "Right": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Press": false
+                    }
+                },
+                {
+                    "set": {
+                        "Left": true,
+                        "Right": true
+                    },
+                    "expect": {
+                        "Press": true
+                    }
+                },
+                {
+                    "set": {
+                        "Right": false
+                    },
+                    "for_ms": 100,
+                    "expect": {
+                        "Press": false
+                    }
+                },
+                {
+                    "set": {
+                        "Right": true
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Press": false
+                    }
+                }
+            ]
+        },
+        {
+            "name": "second_hand_within_500ms",
+            "steps": [
+                {
+                    "set": {
+                        "Left": false,
+                        "Right": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Press": false
+                    }
+                },
+                {
+                    "set": {
+                        "Left": true
+                    },
+                    "for_ms": 200,
+                    "expect": {
+                        "Press": false
+                    }
+                },
+                {
+                    "set": {
+                        "Right": true
+                    },
+                    "expect": {
+                        "Press": true
+                    }
+                }
+            ]
+        },
+        {
+            "name": "second_hand_too_late",
+            "steps": [
+                {
+                    "set": {
+                        "Left": false,
+                        "Right": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Press": false
+                    }
+                },
+                {
+                    "set": {
+                        "Right": true
+                    },
+                    "for_ms": 800,
+                    "expect": {
+                        "Press": false
+                    }
+                },
+                {
+                    "set": {
+                        "Left": true
+                    },
+                    "cycles": 5,
+                    "expect": {
+                        "Press": false
+                    }
+                },
+                {
+                    "set": {
+                        "Left": false,
+                        "Right": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Press": false
+                    }
+                },
+                {
+                    "set": {
+                        "Left": true,
+                        "Right": true
+                    },
+                    "expect": {
+                        "Press": true
+                    }
+                }
+            ]
+        }
+    ]
+}

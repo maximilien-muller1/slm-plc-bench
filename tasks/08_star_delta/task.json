@@ -1,0 +1,171 @@
+{
+    "id": "08_star_delta",
+    "difficulty": "hard",
+    "fb_name": "FB_StarDelta",
+    "inputs": {
+        "Start": "BOOL",
+        "Stop": "BOOL"
+    },
+    "outputs": {
+        "Main": "BOOL",
+        "Star": "BOOL",
+        "Delta": "BOOL"
+    },
+    "cycle_ms": 10,
+    "scenarios": [
+        {
+            "name": "star_pause_then_delta",
+            "steps": [
+                {
+                    "set": {
+                        "Start": true,
+                        "Stop": false
+                    },
+                    "expect": {
+                        "Main": true,
+                        "Star": true,
+                        "Delta": false
+                    }
+                },
+                {
+                    "set": {
+                        "Start": false
+                    },
+                    "for_ms": 4800,
+                    "expect": {
+                        "Main": true,
+                        "Star": true,
+                        "Delta": false
+                    }
+                },
+                {
+                    "for_ms": 300,
+                    "expect": {
+                        "Main": true,
+                        "Star": false,
+                        "Delta": false
+                    }
+                },
+                {
+                    "for_ms": 200,
+                    "expect": {
+                        "Main": true,
+                        "Star": false,
+                        "Delta": true
+                    }
+                }
+            ]
+        },
+        {
+            "name": "stop_has_priority_and_restart_in_star",
+            "steps": [
+                {
+                    "set": {
+                        "Start": true,
+                        "Stop": false
+                    },
+                    "expect": {
+                        "Main": true
+                    }
+                },
+                {
+                    "set": {
+                        "Start": false
+                    },
+                    "for_ms": 6000,
+                    "expect": {
+                        "Delta": true
+                    }
+                },
+                {
+                    "set": {
+                        "Stop": true
+                    },
+                    "expect": {
+                        "Main": false,
+                        "Star": false,
+                        "Delta": false
+                    }
+                },
+                {
+                    "set": {
+                        "Start": true
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Main": false,
+                        "Star": false,
+                        "Delta": false
+                    }
+                },
+                {
+                    "set": {
+                        "Start": false,
+                        "Stop": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Main": false,
+                        "Star": false,
+                        "Delta": false
+                    }
+                },
+                {
+                    "set": {
+                        "Start": true
+                    },
+                    "expect": {
+                        "Main": true,
+                        "Star": true,
+                        "Delta": false
+                    }
+                }
+            ]
+        },
+        {
+            "name": "start_while_running_has_no_effect",
+            "steps": [
+                {
+                    "set": {
+                        "Start": true,
+                        "Stop": false
+                    },
+                    "expect": {
+                        "Main": true
+                    }
+                },
+                {
+                    "set": {
+                        "Start": false
+                    },
+                    "for_ms": 6000,
+                    "expect": {
+                        "Delta": true
+                    }
+                },
+                {
+                    "set": {
+                        "Start": true
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Main": true,
+                        "Star": false,
+                        "Delta": true
+                    }
+                },
+                {
+                    "set": {
+                        "Start": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Main": true,
+                        "Star": false,
+                        "Delta": true
+                    }
+                }
+            ]
+        }
+    ]
+}

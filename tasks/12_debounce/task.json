@@ -1,0 +1,108 @@
+{
+    "id": "12_debounce",
+    "difficulty": "medium",
+    "fb_name": "FB_Debounce",
+    "inputs": {
+        "Raw": "BOOL"
+    },
+    "outputs": {
+        "Clean": "BOOL"
+    },
+    "cycle_ms": 10,
+    "scenarios": [
+        {
+            "name": "switch_on_with_bounces",
+            "steps": [
+                {
+                    "set": {
+                        "Raw": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Clean": false
+                    }
+                },
+                {
+                    "set": {
+                        "Raw": true
+                    },
+                    "for_ms": 40,
+                    "expect": {
+                        "Clean": false
+                    }
+                },
+                {
+                    "set": {
+                        "Raw": false
+                    },
+                    "for_ms": 30,
+                    "expect": {
+                        "Clean": false
+                    }
+                },
+                {
+                    "set": {
+                        "Raw": true
+                    },
+                    "for_ms": 60,
+                    "expect": {
+                        "Clean": false
+                    }
+                },
+                {
+                    "for_ms": 100,
+                    "expect": {
+                        "Clean": true
+                    }
+                }
+            ]
+        },
+        {
+            "name": "switch_off_with_bounces",
+            "steps": [
+                {
+                    "set": {
+                        "Raw": true
+                    },
+                    "for_ms": 200,
+                    "expect": {
+                        "Clean": true
+                    }
+                },
+                {
+                    "set": {
+                        "Raw": false
+                    },
+                    "for_ms": 40,
+                    "expect": {
+                        "Clean": true
+                    }
+                },
+                {
+                    "set": {
+                        "Raw": true
+                    },
+                    "for_ms": 30,
+                    "expect": {
+                        "Clean": true
+                    }
+                },
+                {
+                    "set": {
+                        "Raw": false
+                    },
+                    "for_ms": 60,
+                    "expect": {
+                        "Clean": true
+                    }
+                },
+                {
+                    "for_ms": 100,
+                    "expect": {
+                        "Clean": false
+                    }
+                }
+            ]
+        }
+    ]
+}
