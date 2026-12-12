@@ -10,9 +10,10 @@
 
 1. **Valid is not correct.** The 7B model writes code that compiles 100 % of the time but behaves correctly only 20 % of the time. A compiler check alone would accept it.
 2. **Size matters, self-repair does not (for small models).** Success grows with size (0 → 20 → 40 → 60 % from 1.5B to 32B, with format errors fixed). Feeding verifier errors back gives **no gain**: small models return the same code. Their failures come from not knowing the language (invented keywords), not from inattention.
-3. **The cheap cloud model wins alone; a cascade wins overall.** Claude Haiku reaches 87 % for under $0.001 per solved task. A **32B → Haiku cascade** with a behavioural check solves every run while **avoiding 60 % of cloud calls** (cost per success ÷2.4, latency ×3).
-4. **A cascade is only as good as its trigger.** With a compiler-only check, wrong-but-valid local code is never escalated: up to 12 wrong answers out of 15 pass silently.
-5. **Only large gaps are statistically solid on 5 tasks.** Local ≤ 14B vs cloud is significant (exact McNemar p ≤ 0.02); best-of-N vs single shot and 32B vs Haiku are not. More tasks is the main next step.
+3. **One solved example in the prompt helps some models and hurts others.** It lifts the 32B from 60 % to **80 %** (close to Haiku's 87 %) and removes the 14B's format errors, but drops the 7B from 20 % to 0 %. Prompt changes must be measured per model.
+4. **The cheap cloud model wins alone; a cascade wins overall.** Claude Haiku reaches 87 % for under $0.001 per solved task. A **32B → Haiku cascade** with a behavioural check solves every run while **avoiding 60 % of cloud calls** (cost per success ÷2.4, latency ×3).
+5. **A cascade is only as good as its trigger.** With a compiler-only check, wrong-but-valid local code is never escalated: up to 12 wrong answers out of 15 pass silently.
+6. **Only large gaps are statistically solid on 5 tasks.** Local ≤ 14B vs cloud is significant (exact McNemar p ≤ 0.02); best-of-N vs single shot and 32B vs Haiku are not. More tasks is the main next step.
 
 Interview-style summary (in French): [`notes/pitch.md`](notes/pitch.md).
 
@@ -139,6 +140,23 @@ What the numbers say:
 - **With a behavioural check, 32B → Haiku avoids 60 % of cloud calls and solves every run**: the two models fail on different tasks, so the cascade does better than either alone. Cost per success is 2.4× lower than Haiku alone, at about 3× the latency.
 - **A cascade is only as good as its trigger.** With a compiler check only, the 7B never escalates (its code always compiles) and 12 wrong answers out of 15 pass silently. Valid-but-wrong code is the worst case for a cascade.
 - Caveats: the *tests* trigger assumes test scenarios exist for every request, which is rarely true in practice; 100 % vs 87 % is 15 vs 13 successes and is not significant (exact McNemar p = 0.5); local inference is counted as free, which ignores hardware and energy.
+
+### Step 8: one solved example in the prompt (few-shot, 12 December 2026)
+
+Step 6 showed that small models fail because they do not know the language. The few-shot prompt adds one solved example before the task: a timed conveyor that uses `R_TRIG`, `TON`, `T#3s` and `END_FUNCTION_BLOCK`, without solving any of the 5 benchmark tasks (checked by a test).
+
+| Model | Zero-shot: valid / success | Few-shot: valid / success | Paired runs won (zero / few) | Exact McNemar p |
+|---|---|---|---|---|
+| qwen2.5-coder:1.5b | 20 % / 0 % | 60 % / 0 % | 0 / 0 | 1 |
+| qwen2.5-coder:7b | 100 % / 20 % | 100 % / **0 %** | 3 / 0 | 0.25 |
+| qwen2.5-coder:14b | 40 % / 20 % | **100 %** / 40 % | 0 / 3 | 0.25 |
+| qwen2.5-coder:32b | 100 % / 60 % | 100 % / **80 %** [55, 93] | 3 / 6 | 0.51 |
+
+What the numbers say:
+- **The example fixes format, not reasoning, for small models.** The 14B never forgets `END_FUNCTION_BLOCK` any more (40 → 100 % valid), which matches the lenient re-scoring of step 6 (40 %). The 1.5B now writes more valid code (20 → 60 %) but still never correct code.
+- **The 32B benefits most:** it now solves tank filling and the motor feedback timeout, the task no local model had solved, and reaches 80 %, close to Haiku (87 %). It loses the blinker, though, so the trade is 6 runs won for 3 lost.
+- **The same example hurts the 7B (20 → 0 %),** which loses the parts counter it solved before. A prompt change has to be measured per model; it cannot be assumed to help.
+- None of these per-model changes is significant on 15 runs, and the effects go in both directions: few-shot is a model-specific setting, not a universal fix.
 
 ### Limitations
 - 5 tasks are too few to separate strong models (Haiku and Sonnet are near the ceiling); see step 5.

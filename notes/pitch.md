@@ -18,6 +18,7 @@ Projet personnel, réalisé seul, en Python. Dépôt : github.com/maximilien-mul
    - Valide n'est pas correct : le 7B compile à 100 %, mais n'est juste qu'à 20 %.
    - La boucle de correction n'apporte rien aux petits modèles : ils renvoient le même code. Leurs erreurs viennent d'un manque de connaissance du langage (mots-clés inventés).
    - La taille compte : 0 → 20 → 40 → 60 % de 1.5B à 32B.
+   - Un exemple résolu dans le prompt (few-shot) fait passer le 32B de 60 à 80 % et supprime les erreurs de format du 14B, mais fait tomber le 7B de 20 à 0 % : un changement de prompt se mesure modèle par modèle.
    - Haiku seul : 87 % pour moins de 0,001 $ par tâche réussie. Cascade 32B → Haiku : toutes les tâches réussies, 60 % d'appels cloud évités, coût par succès divisé par 2,4, latence multipliée par 3.
 4. **Ce que j'en retiens.** Le vérificateur compte autant que le modèle : une cascade dont le déclencheur se limite à la compilation laisse passer jusqu'à 12 réponses fausses sur 15 sans alerte.
 
@@ -29,6 +30,8 @@ Projet personnel, réalisé seul, en Python. Dépôt : github.com/maximilien-mul
 | Qwen 7B | 20 % (100 % valide) | valide mais faux |
 | Qwen 14B | 20 %, 40 % format corrigé | oublie `END_FUNCTION_BLOCK` |
 | Qwen 32B | 60 % | 19 Go de mémoire, ~9 s |
+| Qwen 32B few-shot | 80 % | proche de Haiku, non significatif (p = 0,51 contre zero-shot) |
+| Qwen 7B few-shot | 0 % | l'exemple le dégrade (20 → 0 %) |
 | Claude Haiku | 87 % | 0,00074 $ par succès |
 | Claude Sonnet | 80 % | 12× plus cher par succès que Haiku |
 | 7B best-of-5 | 33 % | +13 points, latence ×7, non significatif |
@@ -50,6 +53,9 @@ Les petits modèles renvoient le même code dans 100 % des boucles ratées (1.5B
 
 **Le best-of-N améliore le 7B de 20 à 33 %, c'est un vrai gain ?**
 C'est 5 succès contre 3 sur 15, avec un test exact de McNemar à p = 0,5 : je ne le présenterais pas comme un gain démontré. Il faudrait plus de tâches.
+
+**Le few-shot (un exemple dans le prompt) aide-t-il ?**
+Ça dépend du modèle. Il corrige le format (le 14B passe de 40 à 100 % de code valide) et fait monter le 32B de 60 à 80 %, mais il fait tomber le 7B de 20 à 0 %. Aucun de ces écarts n'est significatif sur 15 essais. Leçon : un réglage de prompt se mesure pour chaque modèle, on ne peut pas supposer qu'il aide.
 
 **Pourquoi des répétitions à température 0 ?**
 La température 0 n'est pas déterministe (j'ai observé des réponses différentes). Mais les répétitions se ressemblent beaucoup, donc l'effectif réel est plus proche de 5 que de 15 et mes intervalles de confiance sont optimistes. La solution est d'ajouter des tâches, pas des répétitions.

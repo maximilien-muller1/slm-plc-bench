@@ -41,7 +41,7 @@ def alone(runs: dict) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("files", nargs="+")
-    parser.add_argument("--local", nargs="+", default=["qwen-7b single", "qwen-14b single", "qwen-32b single"])
+    parser.add_argument("--local", nargs="+", default=["qwen-7b single", "qwen-14b single", "qwen-32b single", "qwen-32b single-fewshot"])
     parser.add_argument("--cloud", default="claude-haiku single")
     args = parser.parse_args()
     runs = load_records(args.files)
@@ -50,6 +50,8 @@ def main() -> None:
     print("|---|---|---|---|---|---|---|---|")
     print(row(f"{args.cloud} alone", "-", alone(runs[args.cloud])))   # référence : tout au cloud
     for local in args.local:
+        if local not in runs:                          # configuration pas encore lancée : on la saute
+            continue
         print(row(f"{local} alone", "-", alone(runs[local])))      # référence : tout en local
         for trigger in TRIGGERS:                       # les deux déclencheurs
             print(row(f"{local} → {args.cloud}", trigger, run_cascade(runs[local], runs[args.cloud], trigger)))
