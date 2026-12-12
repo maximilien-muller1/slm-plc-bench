@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/maximilien-muller1/slm-plc-bench/actions/workflows/tests.yml/badge.svg)](https://github.com/maximilien-muller1/slm-plc-bench/actions/workflows/tests.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![python](https://img.shields.io/badge/python-3.12%2B-blue.svg)
+![python](https://img.shields.io/badge/python-3.13%2B-blue.svg)
 
 **Can small language models running locally write correct PLC code, and when should they hand the task over to a cloud model?**
 
@@ -17,19 +17,23 @@
 
 15 tasks × 3 repeats. Qwen2.5-Coder 1.5B to 32B running locally with Ollama, compared with Claude Haiku 5.5 and Claude Sonnet 5.5 through the API.
 
-- **Valid is not correct.** The 32B model writes code that compiles 87 % of the time but behaves correctly 47 % of the time. A pipeline that trusts the compiler would ship the difference.
-- **The gap between local and cloud is real.** The best local configuration solves 53 % of runs, Claude Haiku 89 %. The gap holds when each task counts once (exact McNemar test, p = 0.03).
-- **A local-first cascade keeps the quality and halves the cloud calls.** Running the 32B first and escalating to Haiku only when the test scenarios fail gives **96 % success with 47 % of cloud calls avoided**. Implemented for real as a **LangGraph agent that calls the verifier through MCP**, it reached 93 % with the same escalation rate.
-- **Cheap tricks do not fix small models.** A repair loop, a few-shot example and 8-bit weights brought no significant gain; small models fail because they do not know the language, not because they are careless.
-- **The judge and the statistics were checked, not trusted.** Re-judging every answer found and fixed one false negative of the verifier, and counting repeated runs of a task as independent was shown to overstate significance.
+- **Valid is not correct.** The 32B model writes valid code (it compiles and has the required interface) 87 % of the time, but code that behaves correctly only 47 % of the time. A pipeline that trusts the compiler ships the difference: a cascade triggered by the compiler alone accepted 18 wrong programs out of 45 without any alert.
+- **The gap between local and cloud is real.** The best local configuration solves 53 % of runs, Claude Haiku 89 %. The gap holds when each task counts once (exact McNemar test, p = 0.031).
+- **A local-first cascade keeps the quality and halves the cloud calls.** Running the 32B first and escalating to Haiku only when the test scenarios fail gives **96 % success with 53 % of the tasks sent to the cloud**, at $0.00049 per solved task instead of $0.00086. Run for real as a **LangGraph agent that calls the verifier through MCP**, the few-shot variant solved 14 of 15 tasks and sent 47 % of them to the cloud.
+- **Feedback does not fix small models; size does.** In a repair loop, the 7B model returned the same code whatever the verifier's feedback said and stayed at 20 % on the first 5 tasks. Sampling five answers raised it to 33 % for 7× the latency, while the 32B reached 60 % in a single shot. On the 15 tasks, neither the few-shot example nor 8-bit weights brought a significant gain.
+- **The judge and the statistics were checked, not trusted.** Re-judging every answer found and fixed one false negative of the verifier (an IEC typed literal, `DINT#1`), and counting the repeats of a task as independent runs was shown to overstate significance.
 
-| Configuration | Success | Memory | Cost per solved task |
-|---|---|---|---|
-| Qwen2.5-Coder 1.5B / 7B / 14B (local) | 0 % / 13 % / 13 % | 1.7 / 5.7 / 12 GB | $0 |
-| Qwen2.5-Coder 32B (local), few-shot prompt | 53 % | 24 GB | $0 |
-| Claude Haiku 5.5 | 89 % | cloud | $0.00086 |
-| Claude Sonnet 5.5 | 87 % | cloud | $0.0098 |
-| **Cascade 32B → Haiku** (escalate when tests fail) | **96 %** | 24 GB + cloud | **$0.00049** |
+| Model | Runs | Memory in use | Success, zero-shot | Success, few-shot | API cost per solved task |
+|---|---|---|---|---|---|
+| Qwen2.5-Coder 1.5B | local | 1.7 GB | 0 % | 7 % | $0 |
+| Qwen2.5-Coder 7B | local | 5.7 GB | 13 % | 13 % | $0 |
+| Qwen2.5-Coder 14B | local | 12 GB | 13 % | 33 % | $0 |
+| Qwen2.5-Coder 32B | local | 24 GB | 47 % | 53 % | $0 |
+| Claude Haiku 5.5 | cloud | | 89 % | | $0.00086 |
+| Claude Sonnet 5.5 | cloud | | 87 % | | $0.0098 |
+| **Cascade 32B → Haiku** | local, then cloud | 24 GB | **96 %** | 91 % | **$0.00049** |
+
+Local models run on a MacBook Pro M4 Max (64 GB) with 4-bit weights (Q4_K_M); memory in use includes a 32k-token context. The cascade's cost is for the zero-shot prompt ($0.00047 with few-shot).
 
 Full tables, confidence intervals, quantization results and significance tests: [docs/results.md](docs/results.md).
 
@@ -48,13 +52,15 @@ flowchart LR
 - **Tasks** ([`tasks/`](tasks/)): 15 industrial automation tasks, from a motor start/stop to a star-delta starter, a two-hand safety control or a traffic light. Each one has a specification, the required interface, a reference solution, test scenarios and **mutants**: plausible wrong programs that the scenarios must reject (51 in total). A mutant that passes would mean a missing test.
 - **Verifier** ([`slm_plc_bench/verify.py`](slm_plc_bench/verify.py), [`slm_plc_bench/st/`](slm_plc_bench/st/)): a Structured Text compiler and simulator for a subset of IEC 61131-3 (BOOL, INT, DINT, REAL, TIME, `IF`, `TON` timers, `R_TRIG` edge detection), with simulated time. No vendor software is needed.
 - **Strategies** ([`slm_plc_bench/experiment.py`](slm_plc_bench/experiment.py)): single answer with a zero-shot or few-shot prompt, repair loop with the verifier's error as feedback, best-of-N sampling.
-- **Cascade and agent** ([`slm_plc_bench/cascade.py`](slm_plc_bench/cascade.py), [`slm_plc_bench/agent.py`](slm_plc_bench/agent.py)): a local model answers first and the task goes to the cloud only when a trigger rejects the answer, either the test scenarios or the compiler alone. The agent is a LangGraph state graph; the verifier is an MCP server ([`slm_plc_bench/mcp_server.py`](slm_plc_bench/mcp_server.py)).
+- **Cascade and agent** ([`slm_plc_bench/cascade.py`](slm_plc_bench/cascade.py), [`slm_plc_bench/agent.py`](slm_plc_bench/agent.py)): a local model answers first and the task goes to the cloud only when a trigger rejects the answer, either the test scenarios or the compiler alone. The agent is a LangGraph state graph whose verify step calls the verifier as an MCP server ([`slm_plc_bench/mcp_server.py`](slm_plc_bench/mcp_server.py)); by default it makes one local attempt before escalating.
 
 ```mermaid
 flowchart LR
-    G["generate<br/>(local model)"] --> V["verify<br/>(MCP tool)"]
-    V -->|accepted| E(("end"))
-    V -->|rejected| X["escalate<br/>(cloud model)"]
+    G["generate<br/>(local model first)"] --> V["verify<br/>(MCP tool)"]
+    V -->|accepted or cloud tried| E(("end"))
+    V -->|rejected and attempts left| R["repair<br/>(add feedback)"]
+    V -->|rejected and no attempt left| X["escalate<br/>(switch to cloud)"]
+    R --> G
     X --> G
 ```
 
@@ -62,7 +68,7 @@ flowchart LR
 
 ## Quick start
 
-Requires Python 3.12 or later and, for the local models, [Ollama](https://ollama.com).
+Requires Python 3.13 or later (tested on 3.13 and 3.15) and, for the local models, [Ollama](https://ollama.com).
 
 ```bash
 git clone https://github.com/maximilien-muller1/slm-plc-bench.git
@@ -101,7 +107,7 @@ To give these tools to Claude Desktop, add to its `claude_desktop_config.json` (
 {"mcpServers": {"slm-plc-bench": {
   "command": "/path/to/slm-plc-bench/.venv/bin/python",
   "args": ["-m", "slm_plc_bench.mcp_server"],
-  "cwd": "/path/to/slm-plc-bench"}}}
+  "env": {"PYTHONPATH": "/path/to/slm-plc-bench"}}}}
 ```
 
 ## Repository layout
@@ -124,10 +130,11 @@ results/              run logs (JSONL, not versioned) and the summary of the mai
 
 ## Limitations
 
-- 15 tasks written for this project: only large differences are statistically solid, and the tasks have not been reviewed by an automation engineer.
-- The verifier covers a subset of IEC 61131-3. Code outside it (`CASE`, `METHOD`) is rejected even when a vendor compiler would accept it; the prompt states the subset.
-- The *tests* trigger of the cascade assumes test scenarios exist for every request. Local inference is counted as free, without hardware or energy cost.
-- Local models run at temperature 0; the Claude API's OpenAI-compatible endpoint rejects temperatures below 1, so Claude runs at its default temperature.
+- 15 tasks written for this project: only large differences are statistically solid, and the task set has not been reviewed by an automation engineer.
+- The local models run at temperature 0 and give almost the same answer at every repeat, so significance is computed per task. The Claude API's OpenAI-compatible endpoint rejects temperatures below 1 for these models, so Claude runs at its default temperature.
+- The verifier is a simulator for a subset of IEC 61131-3, not a vendor compiler. Code outside the subset (e.g. `METHOD`, `CASE`) is rejected even when a vendor compiler would accept it; the prompt states the subset.
+- The *tests* trigger of the cascade assumes test scenarios exist for every request; local inference is counted as free (no hardware or energy cost).
+- The agent was run once per task (15 runs); the repair loop and best-of-N only on the first 5 tasks.
 - Latencies come from one laptop under sustained load, where the GPU throttles.
 
 ## Related work
@@ -141,7 +148,7 @@ Generating IEC 61131-3 Structured Text with language models is an active researc
 - **PLCWorld** (2026, [arXiv:2610.02982](https://arxiv.org/abs/2610.02982)): 100 tasks run in closed loop against a simulated plant, scoring task success and safety violations separately.
 - **CycleBench** (2026, [arXiv:2610.28675](https://arxiv.org/abs/2610.28675)): 301 tasks and 684 scenarios, with every output compared after every scan; 84 % of outcomes compile but only 72 % behave correctly.
 
-This project is similar in spirit to CycleBench's scan-by-scan evaluation, at a much smaller scale. Its focus is different: **small open-weight models running locally versus cloud models**, measured by **cost per solved task**, with a **local-to-cloud cascade** and **mutation testing of the test scenarios themselves**. Its tasks are new and unpublished, which limits the risk that models have memorized them.
+This project is similar in spirit to CycleBench's scan-by-scan evaluation, at a much smaller scale. Its focus is different: **small open-weight models running locally versus cloud models**, measured by **cost per solved task**, with a **local-to-cloud cascade** and **mutation testing of the test scenarios themselves**. Its tasks were written for this project, so their exact solutions are unlikely to be in the models' training data, although the problems themselves are classic automation exercises.
 
 ## Project history and next steps
 
