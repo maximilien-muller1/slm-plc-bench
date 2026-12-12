@@ -73,6 +73,8 @@ _TOKEN_RE = re.compile(
   | (?P<block_comment>\(\*.*?\*\))
   | (?P<line_comment>//[^\n]*)
   | (?P<time>(?:TIME|T)\#-?[0-9_.a-zA-Z]+)
+  | (?P<typed>(?:INT|DINT|REAL|BOOL)\#(?:(?:2|8|16)\#)?-?[0-9A-Za-z_.]+)
+  | (?P<based>(?:2|8|16)\#[0-9A-Fa-f_]+)
   | (?P<real>\d[\d_]*\.\d[\d_]*)
   | (?P<int>\d[\d_]*)
   | (?P<ident>[A-Za-z_][A-Za-z0-9_]*)
@@ -100,6 +102,35 @@ def parse_time_literal(text: str, line: int) -> int:
     return -value if negative else value
 
 
+def parse_int_body(text: str, line: int) -> int:
+    """`42`, `-7`, `1_000`, `16#FF`, `2#1010` -> entier."""
+    body = text.replace("_", "")
+    try:
+        if "#" in body:                                 # littéral en base : 2#, 8# ou 16#
+            base, digits = body.split("#", 1)
+            return int(digits, int(base))
+        return int(body)
+    except ValueError:
+        raise STError("parse", f"invalid integer literal {text!r}", line) from None
+
+
+def typed_literal_token(text: str, line: int) -> "Token":
+    """Littéral typé IEC 61131-3 : `DINT#1`, `INT#16#FF`, `REAL#1.5`, `BOOL#TRUE`."""
+    type_name, body = text.split("#", 1)
+    type_name = type_name.upper()
+    if type_name in ("INT", "DINT"):
+        return Token("INT", parse_int_body(body, line), line)
+    if type_name == "REAL":
+        try:
+            return Token("REAL", float(body.replace("_", "")), line)
+        except ValueError:
+            raise STError("parse", f"invalid REAL literal {text!r}", line) from None
+    value = {"TRUE": "TRUE", "1": "TRUE", "FALSE": "FALSE", "0": "FALSE"}.get(body.upper())   # BOOL
+    if value is None:
+        raise STError("parse", f"invalid BOOL literal {text!r}", line)
+    return Token("KW", value, line)
+
+
 def tokenize(source: str) -> list[Token]:
     tokens: list[Token] = []
     line, position = 1, 0
@@ -116,6 +147,10 @@ def tokenize(source: str) -> list[Token]:
             pass
         elif kind == "time":
             tokens.append(Token("TIME", parse_time_literal(text, line), line))
+        elif kind == "typed":
+            tokens.append(typed_literal_token(text, line))
+        elif kind == "based":
+            tokens.append(Token("INT", parse_int_body(text, line), line))
         elif kind == "real":
             tokens.append(Token("REAL", float(text.replace("_", "")), line))
         elif kind == "int":

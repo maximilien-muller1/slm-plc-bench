@@ -53,3 +53,16 @@ def test_case_insensitive_name_clash_has_a_clear_message():
     verdict = verify(as_model_answer(code), MOTOR)
     assert verdict.stage == "parse"
     assert "case-insensitive" in verdict.message                # le message explique le piège et la correction
+
+
+@pytest.mark.parametrize("literal, type_name, expected", [
+    ("DINT#1", "DINT", 1), ("INT#16#FF", "INT", 255), ("16#FF", "INT", 255),
+    ("2#1010", "INT", 10), ("REAL#1.5", "REAL", 1.5), ("BOOL#TRUE", "BOOL", True),
+])
+def test_typed_and_based_literals_are_valid_iec(literal, type_name, expected):
+    """Littéraux valides selon IEC 61131-3 : un juge qui les refuse rejetterait du code correct (faux négatif)."""
+    from slm_plc_bench.st import Simulator, compile_st
+    source = f"FUNCTION_BLOCK X\nVAR_OUTPUT o : {type_name}; END_VAR\no := {literal};\nEND_FUNCTION_BLOCK"
+    simulator = Simulator(compile_st(source), 10)
+    simulator.scan()
+    assert simulator.read("o") == expected
