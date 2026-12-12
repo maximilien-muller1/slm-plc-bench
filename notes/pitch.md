@@ -35,7 +35,8 @@ Projet personnel, réalisé seul, en Python. Dépôt : github.com/maximilien-mul
 | Claude Haiku | 87 % | 0,00074 $ par succès |
 | Claude Sonnet | 80 % | 12× plus cher par succès que Haiku |
 | 7B best-of-5 | 33 % | +13 points, latence ×7, non significatif |
-| Cascade 32B → Haiku | 100 % | 60 % d'appels cloud évités |
+| Cascade 32B → Haiku | 100 % | 60 % d'appels cloud évités, coût par succès ÷2,4 |
+| Cascade 32B few-shot → Haiku | 87 % (= Haiku seul) | 80 % d'appels cloud évités, coût par succès ÷3,7 |
 
 ## Questions probables et réponses
 
@@ -59,6 +60,9 @@ C'est 5 succès contre 3 sur 15, avec un test exact de McNemar à p = 0,5 : je n
 
 **Pourquoi des répétitions à température 0 ?**
 La température 0 n'est pas déterministe (j'ai observé des réponses différentes). Mais les répétitions se ressemblent beaucoup, donc l'effectif réel est plus proche de 5 que de 15 et mes intervalles de confiance sont optimistes. La solution est d'ajouter des tâches, pas des répétitions.
+
+**Pourquoi la cascade avec le 32B few-shot réussit-elle moins bien (87 %) que celle avec le 32B zero-shot (100 %), alors que le 32B few-shot est meilleur seul ?**
+Parce qu'une cascade profite de la complémentarité. Le 32B few-shot rate le clignotant, justement la tâche où Haiku est fragile : quand il escalade, Haiku échoue aussi. Le 32B zero-shot est moins bon seul, mais il rate d'autres tâches que Haiku, donc chacun rattrape l'autre. Il faut choisir ses modèles pour des erreurs différentes, pas seulement pour leur score.
 
 **Quel modèle déploieriez-vous chez un client ?**
 Ça dépend des contraintes. Sans réseau : au minimum le 32B (20 Go de mémoire), avec un vérificateur comportemental. Avec réseau : une cascade 32B → Haiku si des tests existent ; sinon Haiku seul, car un déclencheur limité à la compilation laisse passer du code faux.

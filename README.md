@@ -11,7 +11,7 @@
 1. **Valid is not correct.** The 7B model writes code that compiles 100 % of the time but behaves correctly only 20 % of the time. A compiler check alone would accept it.
 2. **Size matters, self-repair does not (for small models).** Success grows with size (0 → 20 → 40 → 60 % from 1.5B to 32B, with format errors fixed). Feeding verifier errors back gives **no gain**: small models return the same code. Their failures come from not knowing the language (invented keywords), not from inattention.
 3. **One solved example in the prompt helps some models and hurts others.** It lifts the 32B from 60 % to **80 %** (close to Haiku's 87 %) and removes the 14B's format errors, but drops the 7B from 20 % to 0 %. Prompt changes must be measured per model.
-4. **The cheap cloud model wins alone; a cascade wins overall.** Claude Haiku reaches 87 % for under $0.001 per solved task. A **32B → Haiku cascade** with a behavioural check solves every run while **avoiding 60 % of cloud calls** (cost per success ÷2.4, latency ×3).
+4. **The cheap cloud model wins alone; a cascade wins overall.** Claude Haiku reaches 87 % for under $0.001 per solved task. A **32B → Haiku cascade** with a behavioural check solves every run while **avoiding 60 % of cloud calls** (cost per success ÷2.4, latency ×3). With the few-shot 32B, it matches Haiku (87 %) while **avoiding 80 % of cloud calls** (cost per success ÷3.7): the best cascade pairs models that fail on different tasks.
 5. **A cascade is only as good as its trigger.** With a compiler-only check, wrong-but-valid local code is never escalated: up to 12 wrong answers out of 15 pass silently.
 6. **Only large gaps are statistically solid on 5 tasks.** Local ≤ 14B vs cloud is significant (exact McNemar p ≤ 0.02); best-of-N vs single shot and 32B vs Haiku are not. More tasks is the main next step.
 
@@ -133,11 +133,14 @@ A cascade sends every request to a local model first and escalates to Claude Hai
 | Qwen 14B → Haiku | compiler | 67 % [42, 85] | 60 % | 3 | $0.00050 | 7.5 s |
 | **Qwen 32B → Haiku** | **tests** | **100 % [80, 100]** | **40 %** | 0 | **$0.00031** | 10.3 s |
 | Qwen 32B → Haiku | compiler | 60 % [36, 80] | 0 % | 6 | $0 | 9.3 s |
+| Qwen 32B few-shot → Haiku (step 8) | tests | 87 % [62, 96] | **20 %** | 0 | **$0.00020** | 9.1 s |
+| Qwen 32B few-shot → Haiku (step 8) | compiler | 80 % [55, 93] | 0 % | 3 | $0 | 9.1 s |
 
 *Trigger*: the local answer is kept if it passes the test scenarios (*tests*) or only if it compiles (*compiler*). *Silent failures*: wrong local answers accepted by the trigger, which would reach production without any alert.
 
 What the numbers say:
 - **With a behavioural check, 32B → Haiku avoids 60 % of cloud calls and solves every run**: the two models fail on different tasks, so the cascade does better than either alone. Cost per success is 2.4× lower than Haiku alone, at about 3× the latency.
+- **Complementarity matters as much as local accuracy.** With the few-shot prompt, the 32B escalates only 20 % of runs (80 % of cloud calls avoided, cost per success 3.7× lower than Haiku alone), but the cascade drops to 87 %: the few-shot 32B now fails the blinker, the task Haiku also struggles with. The zero-shot 32B is weaker alone but fails on different tasks than Haiku, so its cascade reaches 100 %.
 - **A cascade is only as good as its trigger.** With a compiler check only, the 7B never escalates (its code always compiles) and 12 wrong answers out of 15 pass silently. Valid-but-wrong code is the worst case for a cascade.
 - Caveats: the *tests* trigger assumes test scenarios exist for every request, which is rarely true in practice; 100 % vs 87 % is 15 vs 13 successes and is not significant (exact McNemar p = 0.5); local inference is counted as free, which ignores hardware and energy.
 
