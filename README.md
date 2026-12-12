@@ -1,52 +1,34 @@
 # slm-plc-bench
 
-> 🚧 **Work in progress.** The project is being built step by step; only the steps checked in the roadmap are done. **Results below**: 5 tasks, 6 models (Qwen2.5-Coder 1.5B to 32B locally, Claude Haiku and Sonnet), repair loop, best-of-N, confidence intervals and a local-to-cloud cascade. Next: more tasks.
-
 **Can small, local language models write reliable PLC code, and at what cost compared to large models?**
 
-`slm-plc-bench` is a benchmark for generating **IEC 61131-3 Structured Text** (the language of industrial controllers) with language models. It compares **small open-weight models running locally** with **large cloud models**. Every generated program is checked automatically, so the comparison measures code that actually works, not code that only looks right.
+`slm-plc-bench` is a benchmark for generating **IEC 61131-3 Structured Text** (the language of industrial controllers) with language models. It compares **small open-weight models running locally** with **cloud models**. Every generated program is compiled and simulated against test scenarios, so the comparison measures code that actually works, not code that only looks right.
+
+## Key findings
+
+5 tasks × 3 repeats, Qwen2.5-Coder 1.5B / 7B / 14B / 32B (local, Ollama, Q4) vs Claude Haiku 5.5 and Sonnet 5.5 (API).
+
+1. **Valid is not correct.** The 7B model writes code that compiles 100 % of the time but behaves correctly only 20 % of the time. A compiler check alone would accept it.
+2. **Size matters, self-repair does not (for small models).** Success grows with size (0 → 20 → 40 → 60 % from 1.5B to 32B, with format errors fixed). Feeding verifier errors back gives **no gain**: small models return the same code. Their failures come from not knowing the language (invented keywords), not from inattention.
+3. **The cheap cloud model wins alone; a cascade wins overall.** Claude Haiku reaches 87 % for under $0.001 per solved task. A **32B → Haiku cascade** with a behavioural check solves every run while **avoiding 60 % of cloud calls** (cost per success ÷2.4, latency ×3).
+4. **A cascade is only as good as its trigger.** With a compiler-only check, wrong-but-valid local code is never escalated: up to 12 wrong answers out of 15 pass silently.
+5. **Only large gaps are statistically solid on 5 tasks.** Local ≤ 14B vs cloud is significant (exact McNemar p ≤ 0.02); best-of-N vs single shot and 32B vs Haiku are not. More tasks is the main next step.
+
+Interview-style summary (in French): [`notes/pitch.md`](notes/pitch.md).
 
 ## Why
 
 Industrial engineering assistants built on large cloud models are expensive and depend on the network. Customer sites often need on-premise deployment. The question is when a small local model is good enough, and when it should hand the task over to a large one.
 
-## What the project will include
+## What is in the repository
 
-### 1. A task set
-Industrial automation tasks written in natural language, each with a reference solution and test scenarios:
-- motor start/stop with stop priority
-- start fault detection with a timer (`TON`)
-- tank filling with high/low level sensors
-- event counter with edge detection (`R_TRIG`)
-- blinking signal
+- **Tasks** ([`tasks/`](tasks/)): 5 industrial automation tasks in natural language (motor start/stop with a normally closed stop, tank filling with hysteresis, parts counter with edge detection, motor feedback timeout with a latched fault, blinker), each with a reference solution, test scenarios and **17 mutants** (plausible wrong programs the scenarios must reject).
+- **Verifier** ([`slm_plc_bench/verify.py`](slm_plc_bench/verify.py), [`slm_plc_bench/st/`](slm_plc_bench/st/)): extraction, parsing, type checks, interface check, then cycle-by-cycle simulation with simulated timers. No vendor software needed.
+- **Strategies** ([`slm_plc_bench/experiment.py`](slm_plc_bench/experiment.py), [`slm_plc_bench/cascade.py`](slm_plc_bench/cascade.py)): single shot, zero-shot or few-shot prompt, repair loop (full or compiler-only feedback), best-of-N verifier-guided sampling, local-to-cloud cascade.
+- **Analysis scripts** ([`scripts/`](scripts/)): experiment runner (JSONL logs), lenient re-scoring, confidence intervals and McNemar tests, cascade simulation. All analyses re-read the logs; none calls a model again.
+- **Tests**: 56 pytest tests, including tests of the tests (every reference passes, every mutant fails).
 
-### 2. Automatic verification
-- syntax and type checking of the generated Structured Text
-- cycle-by-cycle simulation against the test scenarios (no vendor software required)
-- tests of the tests: each scenario must reject plausible wrong programs
-
-### 3. Models compared
-- small local models served with **Ollama**: `qwen2.5-coder:1.5b` and `qwen2.5-coder:7b`
-- cloud models through the Claude API's OpenAI-compatible endpoint: **Claude Haiku 5.5** (small and cheap) and **Claude Sonnet 5.5** (large, the reference)
-- the same client code and the same prompt for every model
-
-### 4. Generation strategies
-- **single shot**: one attempt
-- **repair loop**: the verifier's error messages are fed back to the model
-- **cascade**: the small model first, escalation to the large model only when verification fails
-
-### 5. Metrics
-- task success rate and output validity
-- **cost per successful task**
-- latency (p50 / p95) and memory usage
-- confidence intervals and paired statistical tests (McNemar) between configurations
-
-### 6. Planned extensions
-- grammar-constrained / structured generation
-- quantization levels and inference engines (llama.cpp, vLLM)
-- an agent version with **LangGraph** and tools exposed through **MCP**
-
-## Results so far
+## Detailed results
 
 ### Step 4: first benchmark (5 tasks × 3 repeats, single shot, 5 December 2026)
 
@@ -193,12 +175,13 @@ Detailed protocol and analysis: [`notes/etape1_mesures.md`](notes/etape1_mesures
 - [x] Step 2: 5 tasks (motor start/stop, tank filling, parts counter, motor feedback timeout, blinker), each with a reference solution, test scenarios and 17 mutants (plausible wrong programs the scenarios must reject)
 - [x] Step 3: verifier that judges a raw model answer (extract, compile, interface, scenarios) and separates *valid* from *correct*
 - [x] Step 4: benchmark runner (local models + Claude API through one client), JSONL logging, first results and error analysis
-- [x] Step 6: repair loop (full or compiler-only feedback), verifier-guided sampling (best-of-N), model size (1.5B to 32B), lenient re-scoring
 - [x] Step 5: Wilson confidence intervals and exact McNemar tests on paired runs
+- [x] Step 6: repair loop (full or compiler-only feedback), verifier-guided sampling (best-of-N), model size (1.5B to 32B), lenient re-scoring
 - [x] Step 7: simulated cascade (local model first, escalation to Claude Haiku) with a tests or compiler trigger
+- [x] Step 8: few-shot prompt variant (one solved example teaching the syntax)
+- [x] Step 9: key findings, interview summary ([`notes/pitch.md`](notes/pitch.md))
 - [ ] **Next:** more tasks (the main limit of every comparison above)
-- [ ] Knowledge levers for small models: few-shot example, light fine-tuning (LoRA)
-- [ ] Metrics, statistics and report
+- [ ] Light fine-tuning (LoRA) of a small model on Structured Text
 - [ ] Extensions (constrained generation, quantization, agents)
 
 ## Stack
