@@ -12,9 +12,10 @@ set -e                                                 # on s'arrête à la prem
 cd "$(dirname "$0")/.."                                # racine du projet, d'où que l'on lance
 source .venv/bin/activate
 
-if [ -z "$ANTHROPIC_API_KEY" ]; then                   # ...et avant tout, sans clé, rien ne sert de commencer
-  echo "ANTHROPIC_API_KEY is not set. Run: read -s \"ANTHROPIC_API_KEY?Clé API : \" && export ANTHROPIC_API_KEY"
-  exit 1
+CLOUD=1                                                # sans clé API : on fait toute la partie locale, sans Claude
+if [ -z "$ANTHROPIC_API_KEY" ]; then
+  echo "No ANTHROPIC_API_KEY: running the local models only (no Claude, no cascade, no agent)."
+  CLOUD=0
 fi
 
 pip install -q -r requirements-agent.txt               # LangGraph, MCP, matplotlib
@@ -36,8 +37,10 @@ for model in qwen-1.5b qwen-7b qwen-14b qwen-32b; do
   run --models "$model" --prompt few-shot
 done
 
-echo "== 2. Cloud models =="
-run --models claude-haiku claude-sonnet
+if [ "$CLOUD" = 1 ]; then
+  echo "== 2. Cloud models =="
+  run --models claude-haiku claude-sonnet
+fi
 
 echo "== 3. Quantization (Q8 vs default Q4), optional: needs about 45 GB of free disk =="
 if ollama pull qwen2.5-coder:7b-instruct-q8_0; then
@@ -52,9 +55,10 @@ fi
 
 echo "== 4. LangGraph agent with the verifier as an MCP server =="
 echo -e "\n## Agent (LangGraph + MCP)\n" >> "$SUMMARY"
+CLOUD_MODEL=$([ "$CLOUD" = 1 ] && echo claude-haiku || echo none)   # sans clé : l'agent tourne en local seul
 for trigger in tests compiler; do
-  echo "### trigger: $trigger" >> "$SUMMARY"
-  python -m scripts.run_agent --local qwen-32b --cloud claude-haiku --trigger "$trigger" --prompt few-shot \
+  echo "### trigger: $trigger, cloud: $CLOUD_MODEL" >> "$SUMMARY"
+  python -m scripts.run_agent --local qwen-32b --cloud "$CLOUD_MODEL" --trigger "$trigger" --prompt few-shot \
     | tail -1 >> "$SUMMARY"
 done
 
@@ -67,10 +71,12 @@ echo "== 5. Analyses and charts =="
   done
   python -m scripts.stats results/*.jsonl --compare "qwen-7b single" "qwen-7b-q8 single" | tail -2 || true
   python -m scripts.stats results/*.jsonl --compare "qwen-32b single" "qwen-32b-q8 single" | tail -2 || true
-  python -m scripts.stats results/*.jsonl --compare "qwen-32b single-fewshot" "claude-haiku single" | tail -2
-  python -m scripts.stats results/*.jsonl --compare "qwen-14b single" "claude-haiku single" | tail -2
-  echo -e "\n## Cascade\n"
-  python -m scripts.cascade results/*.jsonl
+  if [ "$CLOUD" = 1 ]; then
+    python -m scripts.stats results/*.jsonl --compare "qwen-32b single-fewshot" "claude-haiku single" | tail -2
+    python -m scripts.stats results/*.jsonl --compare "qwen-14b single" "claude-haiku single" | tail -2
+    echo -e "\n## Cascade\n"
+    python -m scripts.cascade results/*.jsonl
+  fi
   echo -e "\n## Format errors (lenient re-scoring)\n"
   python -m scripts.rescore $(find results -name '*-single*.jsonl' -newer results/.run_start)   # ce run seulement
   echo
