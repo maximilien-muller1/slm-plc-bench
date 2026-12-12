@@ -20,8 +20,8 @@ def label(record: dict) -> str:
             strategy += f"-rt{record['retry_temperature']}"   # relance à température > 0
     elif strategy == "best_of_n":
         strategy = f"bestof{record['n']}"              # nombre de tirages
-    if record.get("prompt") == "few-shot":
-        strategy += "-fewshot"                         # étape 8 : prompt avec un exemple résolu
+    if record.get("prompt") == "few-shot" and not strategy.endswith("fewshot"):
+        strategy += "-fewshot"                         # étape 8 : prompt avec un exemple résolu (une seule fois)
     return f"{record['model']} {strategy}"
 
 
@@ -36,6 +36,14 @@ def load(files: list[str]) -> dict:
                 key = (record["task"], record["repeat"])   # identifie l'essai, pour apparier deux configurations
                 runs.setdefault(label(record), {})[key] = bool(record["passed"])
     return runs
+
+
+def by_task(outcomes: dict, keys) -> dict:
+    """tâche -> réussie à la majorité de ses répétitions (les répétitions ne comptent plus comme des essais indépendants)."""
+    votes = {}
+    for task, repeat in keys:
+        votes.setdefault(task, []).append(outcomes[(task, repeat)])
+    return {task: sum(v) > len(v) / 2 for task, v in votes.items()}
 
 
 def main() -> None:
@@ -61,6 +69,13 @@ def main() -> None:
         p = mcnemar_exact(a_only, b_only)
         print(f"\n{a} vs {b} on {len(common)} paired runs: "
               f"{a_only} won only by A, {b_only} won only by B, McNemar exact p = {p:.3f}")
+        # Les répétitions d'une même tâche à température 0 se ressemblent : ce ne sont pas des essais indépendants.
+        # Analyse plus prudente : une tâche est « réussie » si la majorité de ses répétitions l'est, puis McNemar sur les TÂCHES.
+        ta, tb = by_task(runs[a], common), by_task(runs[b], common)
+        a_t = sum(ta[t] and not tb[t] for t in ta)     # tâches gagnées seulement par A
+        b_t = sum(tb[t] and not ta[t] for t in ta)     # tâches gagnées seulement par B
+        print(f"  by task (majority of repeats), {len(ta)} tasks: {a_t} won only by A, {b_t} won only by B, "
+              f"McNemar exact p = {mcnemar_exact(a_t, b_t):.3f}  <- use this one")
         print("p < 0.05: difference unlikely to be chance. p >= 0.05: not enough evidence (not proof of equality).")
 
 
