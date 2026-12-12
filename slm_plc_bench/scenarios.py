@@ -1,32 +1,37 @@
-"""Joue les scénarios de test d'une tâche sur le simulateur."""
+"""Run a task's test scenarios on the simulator."""
 
-import math                                            # comparaison approchée des nombres réels
-from slm_plc_bench.st import Simulator                 # le simulateur fourni
+import math
+
+from slm_plc_bench.st import Simulator
 
 
 def same(expected, actual) -> bool:
-    """Compare deux valeurs ; les réels sont comparés avec une tolérance."""
-    if isinstance(expected, float) or isinstance(actual, float):          # si l'une des deux est un réel...
-        return math.isclose(float(expected), float(actual), rel_tol=1e-6, abs_tol=1e-9)   # ...tolérance (0.1 + 0.2 != 0.3 en informatique)
-    return expected == actual                          # sinon (BOOL, INT, TIME) : égalité stricte
+    """Compare two values; REAL values are compared with a tolerance."""
+    if isinstance(expected, float) or isinstance(actual, float):
+        return math.isclose(float(expected), float(actual), rel_tol=1e-6, abs_tol=1e-9)
+    return expected == actual
 
 
 def run_scenario(fb, scenario: dict, cycle_ms: int = 10) -> str | None:
-    """Renvoie None si le scénario passe, sinon un message qui décrit le premier échec."""
-    sim = Simulator(fb, cycle_ms=cycle_ms)             # instance NEUVE : chaque scénario part de zéro
-    inputs = {}                                        # entrées courantes, qui s'accumulent d'une étape à l'autre
-    for index, step in enumerate(scenario["steps"], start=1):   # enumerate donne le numéro (à partir de 1) et l'étape
-        inputs.update(step.get("set", {}))             # .update fusionne : les nouvelles valeurs remplacent les anciennes
-        sim.set_inputs(inputs)                         # on pose toutes les entrées courantes
-        if "for_ms" in step:                           # durée donnée en millisecondes...
-            cycles = max(1, step["for_ms"] // cycle_ms)   # ...convertie en nombre de cycles (// = division entière)
+    """Return None if the scenario passes, otherwise a message describing the first failure.
+
+    Each step sets some inputs (the others keep their previous value), runs a number of scan
+    cycles (`cycles`, or `for_ms` converted to cycles) and then checks the expected outputs.
+    """
+    sim = Simulator(fb, cycle_ms=cycle_ms)             # a fresh instance: every scenario starts from power-up
+    inputs = {}
+    for index, step in enumerate(scenario["steps"], start=1):
+        inputs.update(step.get("set", {}))
+        sim.set_inputs(inputs)
+        if "for_ms" in step:
+            cycles = max(1, step["for_ms"] // cycle_ms)
         else:
-            cycles = step.get("cycles", 1)             # sinon nombre de cycles donné, 1 par défaut
-        for _ in range(cycles):                        # on fait tourner l'automate
+            cycles = step.get("cycles", 1)
+        for _ in range(cycles):
             sim.scan()
-        for name, expected in step.get("expect", {}).items():   # pour chaque sortie à vérifier
-            actual = sim.read(name)                    # valeur réellement obtenue
-            if not same(expected, actual):             # écart : on décrit précisément l'échec
+        for name, expected in step.get("expect", {}).items():
+            actual = sim.read(name)
+            if not same(expected, actual):
                 return (f"scenario '{scenario['name']}', step {index}: "
                         f"expected {name} = {expected}, got {actual} (inputs: {inputs})")
-    return None                                        # toutes les étapes sont passées
+    return None

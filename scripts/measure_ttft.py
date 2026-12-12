@@ -1,32 +1,47 @@
-import time                                            # chronomètre
-import uuid                                            # NOUVEAU : génère des identifiants aléatoires uniques
-from slm_plc_bench.llm import client, complete         # NOUVEAU : on importe aussi complete (pour compter les tokens)
+"""Measure the time to first token (TTFT) for a short and a long prompt.
 
-MODEL = "qwen2.5-coder:7b"                             # modèle testé
-SHORT = "Write a Structured Text FUNCTION_BLOCK that counts parts."          # prompt court
-LONG = "Context: the conveyor moves parts to a sensor. " * 300 + SHORT       # prompt long : une phrase répétée 300 fois
+The prefill (reading the prompt) is compute-bound, so a long prompt delays the first token.
+Each prompt is made unique so that Ollama's prefix cache cannot skip the prefill; the last
+measurement sends the same long prompt twice on purpose, to show the cache at work.
 
-def unique(prompt: str) -> str:                        # NOUVEAU : rend un prompt unique
-    return f"Request {uuid.uuid4()}.\n" + prompt       # identifiant différent AU DÉBUT : aucun préfixe commun avec le cache
+Run: python -m scripts.measure_ttft
+"""
+
+import time
+import uuid
+
+from slm_plc_bench.llm import client, complete
+
+MODEL = "qwen2.5-coder:7b"
+SHORT = "Write a Structured Text FUNCTION_BLOCK that counts parts."
+LONG = "Context: the conveyor moves parts to a sensor. " * 300 + SHORT
+
+
+def unique(prompt: str) -> str:
+    """Prefix the prompt with a random id, so it shares no prefix with any cached prompt."""
+    return f"Request {uuid.uuid4()}.\n" + prompt
+
 
 def ttft(prompt: str) -> float:
-    start = time.perf_counter()                        # départ du chrono
-    stream = client.chat.completions.create(           # même appel qu'avant...
+    """Seconds until the first generated token arrives (streaming)."""
+    start = time.perf_counter()
+    stream = client.chat.completions.create(
         model=MODEL, messages=[{"role": "user", "content": prompt}],
-        temperature=0, stream=True)                    # ...mais en streaming : la réponse arrive morceau par morceau
-    for chunk in stream:                               # on parcourt les morceaux au fur et à mesure qu'ils arrivent
-        if chunk.choices and chunk.choices[0].delta.content:   # le premier morceau qui contient du texte
-            elapsed = time.perf_counter() - start               # temps jusqu'au premier token
-            stream.close()                                      # coupe la connexion : le serveur arrête de générer
-            return elapsed                                      # renvoie la mesure
-    return float("nan")                                # cas où aucun texte n'est arrivé ("nan" = pas un nombre)
+        temperature=0, stream=True)
+    for chunk in stream:
+        if chunk.choices and chunk.choices[0].delta.content:
+            elapsed = time.perf_counter() - start
+            stream.close()                             # stop the generation: only the first token matters
+            return elapsed
+    return float("nan")
+
 
 if __name__ == "__main__":
-    ttft(unique(SHORT))                                # préchauffage, résultat ignoré
-    tokens = complete(MODEL, [{"role": "user", "content": unique(LONG)}]).prompt_tokens   # NOUVEAU : taille réelle du prompt long
-    print(f"prompt long : {tokens} tokens")            # NOUVEAU : affichage de cette taille
-    for _ in range(3):                                 # 3 mesures sans cache
-        print(f"court {ttft(unique(SHORT)):.2f} s, long {ttft(unique(LONG)):.2f} s")   # MODIFIÉ : chaque prompt est unique
-    first = ttft(LONG)                                 # bonus, SANS unique : un prompt long...
-    second = ttft(LONG)                                # ...puis exactement le même juste après
-    print(f"long puis long : {first:.2f} s puis {second:.2f} s")   # si le 2e est bien plus rapide : cache de préfixe
+    ttft(unique(SHORT))                                # warm-up
+    tokens = complete(MODEL, [{"role": "user", "content": unique(LONG)}]).prompt_tokens
+    print(f"long prompt: {tokens} tokens")
+    for _ in range(3):
+        print(f"short {ttft(unique(SHORT)):.2f} s, long {ttft(unique(LONG)):.2f} s")
+    first = ttft(LONG)
+    second = ttft(LONG)
+    print(f"same long prompt twice: {first:.2f} s then {second:.2f} s")   # much faster the second time: prefix cache

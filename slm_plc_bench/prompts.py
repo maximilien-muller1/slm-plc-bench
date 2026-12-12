@@ -1,6 +1,6 @@
-"""Les prompts envoyés aux modèles. Identiques pour tous les modèles : la comparaison reste équitable."""
+"""Prompts sent to the models. They are identical for every model, so the comparison stays fair."""
 
-from slm_plc_bench.tasks import Task                   # la description d'une tâche
+from slm_plc_bench.tasks import Task
 
 SYSTEM_PROMPT = """You are an expert PLC programmer. You write IEC 61131-3 Structured Text.
 Rules:
@@ -14,18 +14,17 @@ Rules:
 
 
 def interface_text(task: Task) -> str:
-    """L'interface demandée, écrite comme du Structured Text."""
-    inputs = "\n".join(f"    {name} : {typ};" for name, typ in task.inputs.items())     # une ligne par entrée
-    outputs = "\n".join(f"    {name} : {typ};" for name, typ in task.outputs.items())   # une ligne par sortie
+    """The required interface, written as Structured Text."""
+    inputs = "\n".join(f"    {name} : {typ};" for name, typ in task.inputs.items())
+    outputs = "\n".join(f"    {name} : {typ};" for name, typ in task.outputs.items())
     return f"FUNCTION_BLOCK {task.fb_name}\nVAR_INPUT\n{inputs}\nEND_VAR\nVAR_OUTPUT\n{outputs}\nEND_VAR"
 
 
-# --- Étape 8 : un exemple résolu dans le prompt (few-shot) ---
-# Diagnostic de l'étape 6 : les petits modèles ne CONNAISSENT pas le Structured Text (mots-clés inventés,
-# TIME(0), pas de bloc TON). Un exemple montre la syntaxe attendue : déclaration de TON / R_TRIG dans VAR,
-# appel avec arguments nommés, lecture de .Q, littéral T#3s, END_FUNCTION_BLOCK final.
-# L'exemple ne résout AUCUNE des 5 tâches (pas de contact fermé, pas d'hystérésis, pas de compteur,
-# pas de défaut mémorisé, pas de clignotement) ; il en partage seulement la syntaxe.
+# Few-shot variant: one solved example before the task.
+# Error analysis showed that small models do not know Structured Text (invented keywords, TIME(0),
+# no TON block). The example shows the expected syntax: TON / R_TRIG declared in VAR, calls with
+# named arguments, reading .Q, a T#3s literal and the final END_FUNCTION_BLOCK. It solves none of
+# the benchmark tasks; a test checks that it does not reuse any of their function block names.
 
 EXAMPLE_SPEC = """Write a function block for a conveyor that runs for a fixed time.
 
@@ -71,22 +70,23 @@ END_IF;
 END_FUNCTION_BLOCK
 ```"""
 
-PROMPTS = ("zero-shot", "few-shot")                    # les deux variantes de prompt
+PROMPTS = ("zero-shot", "few-shot")
 
 
 def build_messages(spec: str, interface: str, prompt: str = "zero-shot") -> list[dict]:
-    """Les messages envoyés au modèle : règles + (exemple résolu) + spécification + interface.
+    """Messages sent to a model: rules, optional solved example, then specification and interface.
 
-    Séparée de task_messages pour que l'agent (qui lit la tâche via MCP) envoie EXACTEMENT le même prompt."""
+    Kept separate from task_messages so that the agent, which reads tasks through MCP, sends
+    exactly the same prompt as the benchmark."""
     user = (f"{spec}\n\nRequired interface:\n{interface}\n\n"
             "You may add internal variables in a VAR section.")
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]   # les règles, toujours en premier
-    if prompt == "few-shot":                           # un faux échange déjà « réussi » : question puis bonne réponse
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    if prompt == "few-shot":                           # a previous exchange, already solved: question then answer
         messages += [{"role": "user", "content": EXAMPLE_SPEC},
                      {"role": "assistant", "content": EXAMPLE_ANSWER}]
-    return messages + [{"role": "user", "content": user}]   # puis la vraie tâche
+    return messages + [{"role": "user", "content": user}]
 
 
 def task_messages(task: Task, prompt: str = "zero-shot") -> list[dict]:
-    """Les messages pour une tâche du benchmark."""
+    """Messages for one benchmark task."""
     return build_messages(task.spec, interface_text(task), prompt)

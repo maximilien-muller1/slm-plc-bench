@@ -65,7 +65,7 @@ class Parser:
     def _parse_var_section(self, fb: ast.FunctionBlock) -> None:
         section = self._expect("KW").value
         while not self._accept("KW", "END_VAR"):
-            if self.current.kind == "KW" and self.current.value not in SECTIONS:   # un mot réservé à la place d'un nom
+            if self.current.kind == "KW" and self.current.value not in SECTIONS:   # a reserved word where a name is expected
                 raise STError("parse", f"{self.current.value} is a reserved word or type name; Structured Text is "
                               f"case-insensitive, so a variable cannot be named {self.current.value} in any "
                               "spelling (e.g. tOn is the same as TON): rename the variable", self.current.line)

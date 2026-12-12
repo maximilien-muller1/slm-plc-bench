@@ -1,41 +1,42 @@
-"""Cascade simulée : un modèle local répond d'abord ; si le déclencheur refuse sa réponse, on escalade vers le cloud.
+"""Simulated cascade: a local model answers first; if a trigger rejects its answer, the task goes to the cloud.
 
-Simulée = on ne rappelle aucun modèle : on combine des résultats déjà enregistrés pour le MÊME essai
-(même tâche, même répétition). C'est valable parce que, dans une vraie cascade, l'appel au cloud
-recevrait exactement le même prompt que dans l'expérience de l'étape 4."""
+The cascade is simulated from recorded runs: for the same task and repeat, the cloud call would
+receive exactly the same prompt as in the cloud-only experiment, so no model is called again.
+"""
 
-import statistics                                      # médiane
+import statistics
 
-from slm_plc_bench.metrics import wilson_interval      # intervalle de confiance (étape 5)
+from slm_plc_bench.metrics import wilson_interval
 
-TRIGGERS = ("tests", "compiler")                       # les deux façons de décider si on garde la réponse locale
+TRIGGERS = ("tests", "compiler")
 
 
 def cascade_one(local: dict, cloud: dict, trigger: str) -> dict:
-    """Combine le résultat local et le résultat cloud d'un même essai.
+    """Combine the local and the cloud result of the same run.
 
-    trigger = "tests"    : on garde la réponse locale si elle passe les scénarios (il faut des tests pour chaque demande).
-    trigger = "compiler" : on garde la réponse locale si elle compile (toujours disponible, mais moins fiable)."""
-    accept = local["passed"] if trigger == "tests" else local["valid"]   # le déclencheur décide
-    if accept:                                         # réponse locale gardée : le cloud n'est jamais appelé
+    trigger = "tests": keep the local answer if it passes the scenarios (needs tests for every request);
+    trigger = "compiler": keep it if it compiles (always available, but lets wrong code through).
+    """
+    accept = local["passed"] if trigger == "tests" else local["valid"]
+    if accept:                                         # the cloud is never called
         return {
-            "passed": local["passed"],                 # avec "compiler", une réponse acceptée peut être FAUSSE
-            "cost_usd": local["cost_usd"],             # 0 pour un modèle local
+            "passed": local["passed"],                 # with "compiler", an accepted answer may be wrong
+            "cost_usd": local["cost_usd"],
             "latency_s": local["latency_s"],
             "escalated": False,
-            "silent_failure": not local["passed"],     # acceptée mais fausse : l'erreur part en production sans alerte
+            "silent_failure": not local["passed"],     # accepted but wrong: it reaches production unnoticed
         }
-    return {                                           # escalade : on a DÉJÀ attendu (et payé) le modèle local
-        "passed": cloud["passed"],                     # le résultat final est celui du cloud
-        "cost_usd": local["cost_usd"] + cloud["cost_usd"],     # les deux appels sont payés
-        "latency_s": local["latency_s"] + cloud["latency_s"],  # les deux appels se suivent
+    return {                                           # escalation: the local call was already made and waited for
+        "passed": cloud["passed"],
+        "cost_usd": local["cost_usd"] + cloud["cost_usd"],
+        "latency_s": local["latency_s"] + cloud["latency_s"],
         "escalated": True,
-        "silent_failure": False,                       # l'échec éventuel du cloud est visible (il a été vérifié)
+        "silent_failure": False,
     }
 
 
 def summarize_cascade(outcomes: list[dict]) -> dict:
-    """Synthèse d'une cascade sur tous les essais."""
+    """Summary of a cascade over all runs."""
     n = len(outcomes)
     successes = sum(o["passed"] for o in outcomes)
     cost = sum(o["cost_usd"] for o in outcomes)
@@ -44,10 +45,10 @@ def summarize_cascade(outcomes: list[dict]) -> dict:
     return {
         "n": n,
         "success": successes / n,
-        "ci": (low, high),                             # intervalle de confiance à 95 %
-        "escalation_rate": escalated / n,              # part des essais envoyés au cloud
-        "cloud_calls_saved": 1 - escalated / n,        # part des appels cloud évités par rapport au cloud seul
-        "silent_failures": sum(o["silent_failure"] for o in outcomes),   # le vrai risque du déclencheur "compiler"
+        "ci": (low, high),
+        "escalation_rate": escalated / n,
+        "cloud_calls_saved": 1 - escalated / n,        # compared with sending everything to the cloud
+        "silent_failures": sum(o["silent_failure"] for o in outcomes),
         "cost_usd": cost,
         "cost_per_success_usd": cost / successes if successes else float("inf"),
         "latency_median_s": statistics.median(o["latency_s"] for o in outcomes),
@@ -55,6 +56,6 @@ def summarize_cascade(outcomes: list[dict]) -> dict:
 
 
 def run_cascade(local_runs: dict, cloud_runs: dict, trigger: str) -> dict:
-    """local_runs, cloud_runs : (tâche, répétition) -> ligne JSONL. Seuls les essais présents des deux côtés comptent."""
-    keys = sorted(local_runs.keys() & cloud_runs.keys())   # essais appariés
+    """local_runs, cloud_runs: (task, repeat) -> result record. Only runs present on both sides count."""
+    keys = sorted(local_runs.keys() & cloud_runs.keys())
     return summarize_cascade([cascade_one(local_runs[k], cloud_runs[k], trigger) for k in keys])

@@ -1,45 +1,48 @@
-"""Intervalles de confiance et comparaisons appariées sur des résultats existants (aucun appel de modèle).
+"""Confidence intervals and paired comparisons on recorded results (no model is called).
 
-Exemples :
+Examples:
   python -m scripts.stats results/*.jsonl
   python -m scripts.stats results/*.jsonl --compare "qwen-7b single" "qwen-7b bestof5"
 """
 
-import argparse                                        # lire les options
-import json                                            # lire le JSONL
+import argparse
+import json
 
 from slm_plc_bench.metrics import mcnemar_exact, wilson_interval
 
 
 def label(record: dict) -> str:
-    """Nom d'une configuration : modèle + stratégie (ex. « qwen-7b bestof5 »)."""
-    strategy = record.get("strategy", "single")        # les fichiers de l'étape 4 n'ont pas ce champ
+    """Name of a configuration: model and strategy, e.g. "qwen-7b bestof5"."""
+    strategy = record.get("strategy", "single")        # the first runs do not have this field
     if strategy == "repair":
-        strategy = f"repair-{record['feedback']}"      # retour complet ou compilateur seul
+        strategy = f"repair-{record['feedback']}"
         if record.get("retry_temperature") is not None:
-            strategy += f"-rt{record['retry_temperature']}"   # relance à température > 0
+            strategy += f"-rt{record['retry_temperature']}"
     elif strategy == "best_of_n":
-        strategy = f"bestof{record['n']}"              # nombre de tirages
+        strategy = f"bestof{record['n']}"
     if record.get("prompt") == "few-shot" and not strategy.endswith("fewshot"):
-        strategy += "-fewshot"                         # étape 8 : prompt avec un exemple résolu (une seule fois)
+        strategy += "-fewshot"
     return f"{record['model']} {strategy}"
 
 
 def load(files: list[str]) -> dict:
-    """configuration -> {(tâche, répétition): réussi ?}. Fichiers lus dans l'ordre du nom (= de la date) :
-    si une configuration a été relancée, le run le plus récent remplace l'ancien."""
+    """configuration -> {(task, repeat): passed}.
+
+    Files are read in name order, which is chronological: when a configuration was run again,
+    the most recent run replaces the older one.
+    """
     runs = {}
-    for path in sorted(files):                         # horodatage dans le nom : tri = ordre chronologique
+    for path in sorted(files):
         with open(path, encoding="utf-8") as handle:
             for line in handle:
                 record = json.loads(line)
-                key = (record["task"], record["repeat"])   # identifie l'essai, pour apparier deux configurations
+                key = (record["task"], record["repeat"])   # identifies a run, to pair two configurations
                 runs.setdefault(label(record), {})[key] = bool(record["passed"])
     return runs
 
 
 def by_task(outcomes: dict, keys) -> dict:
-    """tâche -> réussie à la majorité de ses répétitions (les répétitions ne comptent plus comme des essais indépendants)."""
+    """task -> solved by the majority of its repeats, so that repeats no longer count as independent runs."""
     votes = {}
     for task, repeat in keys:
         votes.setdefault(task, []).append(outcomes[(task, repeat)])
@@ -49,31 +52,31 @@ def by_task(outcomes: dict, keys) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("files", nargs="+")
-    parser.add_argument("--compare", nargs=2, metavar=("A", "B"))   # deux configurations à comparer
+    parser.add_argument("--compare", nargs=2, metavar=("A", "B"))
     args = parser.parse_args()
     runs = load(args.files)
 
     print("| Configuration | Successes | Success | 95 % CI (Wilson) |")
     print("|---|---|---|---|")
-    for name in sorted(runs, key=lambda k: -sum(runs[k].values()) / len(runs[k])):   # du meilleur au moins bon
+    for name in sorted(runs, key=lambda k: -sum(runs[k].values()) / len(runs[k])):
         outcomes = runs[name].values()
-        s, n = sum(outcomes), len(outcomes)            # succès et essais
+        s, n = sum(outcomes), len(outcomes)
         low, high = wilson_interval(s, n)
         print(f"| {name} | {s}/{n} | {s / n:.0%} | [{low:.0%}, {high:.0%}] |")
 
     if args.compare:
         a, b = args.compare
-        common = runs[a].keys() & runs[b].keys()       # seulement les essais présents des deux côtés
-        a_only = sum(runs[a][k] and not runs[b][k] for k in common)   # A réussit, B échoue
-        b_only = sum(runs[b][k] and not runs[a][k] for k in common)   # B réussit, A échoue
+        common = runs[a].keys() & runs[b].keys()       # only runs present for both configurations
+        a_only = sum(runs[a][k] and not runs[b][k] for k in common)
+        b_only = sum(runs[b][k] and not runs[a][k] for k in common)
         p = mcnemar_exact(a_only, b_only)
         print(f"\n{a} vs {b} on {len(common)} paired runs: "
               f"{a_only} won only by A, {b_only} won only by B, McNemar exact p = {p:.3f}")
-        # Les répétitions d'une même tâche à température 0 se ressemblent : ce ne sont pas des essais indépendants.
-        # Analyse plus prudente : une tâche est « réussie » si la majorité de ses répétitions l'est, puis McNemar sur les TÂCHES.
+        # Repeats of a task at temperature 0 are nearly identical, so they are not independent runs.
+        # More cautious analysis: a task counts as solved when most of its repeats are, then McNemar on tasks.
         ta, tb = by_task(runs[a], common), by_task(runs[b], common)
-        a_t = sum(ta[t] and not tb[t] for t in ta)     # tâches gagnées seulement par A
-        b_t = sum(tb[t] and not ta[t] for t in ta)     # tâches gagnées seulement par B
+        a_t = sum(ta[t] and not tb[t] for t in ta)
+        b_t = sum(tb[t] and not ta[t] for t in ta)
         print(f"  by task (majority of repeats), {len(ta)} tasks: {a_t} won only by A, {b_t} won only by B, "
               f"McNemar exact p = {mcnemar_exact(a_t, b_t):.3f}  <- use this one")
         print("p < 0.05: difference unlikely to be chance. p >= 0.05: not enough evidence (not proof of equality).")

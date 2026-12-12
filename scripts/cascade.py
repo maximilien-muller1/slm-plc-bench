@@ -1,21 +1,21 @@
-"""Simule des cascades local → cloud à partir des résultats existants (aucun appel de modèle).
+"""Simulate local-to-cloud cascades from recorded results (no model is called).
 
-Exemple :
+Examples:
   python -m scripts.cascade results/*.jsonl
   python -m scripts.cascade results/*.jsonl --local "qwen-32b single" --cloud "claude-sonnet single"
 """
 
-import argparse                                        # options
-import json                                            # lire le JSONL
+import argparse
+import json
 
 from slm_plc_bench.cascade import TRIGGERS, run_cascade, summarize_cascade
-from scripts.stats import label                        # même nom de configuration qu'à l'étape 5
+from scripts.stats import label
 
 
 def load_records(files: list[str]) -> dict:
-    """configuration -> {(tâche, répétition): ligne complète}. Le run le plus récent remplace l'ancien."""
+    """configuration -> {(task, repeat): full record}. The most recent run of a configuration wins."""
     runs = {}
-    for path in sorted(files):                         # nom horodaté : tri = ordre chronologique
+    for path in sorted(files):                         # timestamped names: sorted = chronological
         with open(path, encoding="utf-8") as handle:
             for line in handle:
                 record = json.loads(line)
@@ -24,7 +24,7 @@ def load_records(files: list[str]) -> dict:
 
 
 def row(name: str, trigger: str, s: dict) -> str:
-    """Une ligne du tableau Markdown."""
+    """One row of the Markdown table."""
     cps = "n/a" if s["cost_per_success_usd"] == float("inf") else f"{s['cost_per_success_usd']:.5f}"
     low, high = s["ci"]
     return (f"| {name} | {trigger} | {s['success']:.0%} [{low:.0%}, {high:.0%}] | {s['escalation_rate']:.0%} | "
@@ -32,7 +32,7 @@ def row(name: str, trigger: str, s: dict) -> str:
 
 
 def alone(runs: dict) -> dict:
-    """Un modèle seul, présenté comme une cascade sans escalade (pour comparer sur la même ligne)."""
+    """A single model, presented as a cascade that never escalates, for comparison."""
     outcomes = [{"passed": r["passed"], "cost_usd": r["cost_usd"], "latency_s": r["latency_s"],
                  "escalated": False, "silent_failure": False} for r in runs.values()]
     return summarize_cascade(outcomes)
@@ -48,12 +48,12 @@ def main() -> None:
 
     print("| Configuration | Trigger | Success [95 % CI] | Sent to cloud | Silent failures | Total cost ($) | Cost / success ($) | Median latency (s) |")
     print("|---|---|---|---|---|---|---|---|")
-    print(row(f"{args.cloud} alone", "-", alone(runs[args.cloud])))   # référence : tout au cloud
+    print(row(f"{args.cloud} alone", "-", alone(runs[args.cloud])))   # baseline: everything to the cloud
     for local in args.local:
-        if local not in runs:                          # configuration pas encore lancée : on la saute
+        if local not in runs:                          # configuration not run yet
             continue
-        print(row(f"{local} alone", "-", alone(runs[local])))      # référence : tout en local
-        for trigger in TRIGGERS:                       # les deux déclencheurs
+        print(row(f"{local} alone", "-", alone(runs[local])))      # baseline: everything local
+        for trigger in TRIGGERS:
             print(row(f"{local} → {args.cloud}", trigger, run_cascade(runs[local], runs[args.cloud], trigger)))
     print("\nSent to cloud = share of runs escalated. Silent failures = wrong local answers accepted by the trigger.")
 

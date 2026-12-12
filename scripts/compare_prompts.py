@@ -1,18 +1,18 @@
-"""Compare les réponses d'un modèle en zero-shot et en few-shot, tâche par tâche (analyse d'erreurs).
+"""Compare a model's zero-shot and few-shot answers, task by task (error analysis).
 
-Exemple : python -m scripts.compare_prompts results/*.jsonl --model qwen-7b --show 03_parts_counter
+Example: python -m scripts.compare_prompts results/*.jsonl --model qwen-7b --show 03_parts_counter
 """
 
 import argparse
 
-from scripts.cascade import load_records               # configuration -> {(tâche, répétition): ligne}
+from scripts.cascade import load_records
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("files", nargs="+")
     parser.add_argument("--model", default="qwen-7b")
-    parser.add_argument("--show", nargs="*", default=[])   # tâches dont on affiche le code des deux variantes
+    parser.add_argument("--show", nargs="*", default=[])   # tasks whose code is printed for both prompts
     args = parser.parse_args()
     runs = load_records(args.files)
     zero, few = runs.get(f"{args.model} single", {}), runs.get(f"{args.model} single-fewshot", {})
@@ -27,7 +27,7 @@ def main() -> None:
         mark = lambda r: "PASS" if r["passed"] else r.get("stage", "fail")
         print(f"| {task} | {mark(z)} | {mark(f)} | {'' if f['passed'] else f.get('message', '')[:120]} |")
 
-    for task in args.show:                             # le code complet, pour lire ce qui a changé
+    for task in args.show:
         for name, variant in (("zero-shot", zero), ("few-shot", few)):
             record = variant.get((task, 0))
             if record:

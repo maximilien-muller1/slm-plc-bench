@@ -103,10 +103,10 @@ def parse_time_literal(text: str, line: int) -> int:
 
 
 def parse_int_body(text: str, line: int) -> int:
-    """`42`, `-7`, `1_000`, `16#FF`, `2#1010` -> entier."""
+    """Parse an integer literal: `42`, `-7`, `1_000`, `16#FF`, `2#1010`."""
     body = text.replace("_", "")
     try:
-        if "#" in body:                                 # littéral en base : 2#, 8# ou 16#
+        if "#" in body:                                 # based literal: 2#, 8# or 16#
             base, digits = body.split("#", 1)
             return int(digits, int(base))
         return int(body)
@@ -115,7 +115,7 @@ def parse_int_body(text: str, line: int) -> int:
 
 
 def typed_literal_token(text: str, line: int) -> "Token":
-    """Littéral typé IEC 61131-3 : `DINT#1`, `INT#16#FF`, `REAL#1.5`, `BOOL#TRUE`."""
+    """Parse an IEC 61131-3 typed literal: `DINT#1`, `INT#16#FF`, `REAL#1.5`, `BOOL#TRUE`."""
     type_name, body = text.split("#", 1)
     type_name = type_name.upper()
     if type_name in ("INT", "DINT"):
@@ -125,7 +125,7 @@ def typed_literal_token(text: str, line: int) -> "Token":
             return Token("REAL", float(body.replace("_", "")), line)
         except ValueError:
             raise STError("parse", f"invalid REAL literal {text!r}", line) from None
-    value = {"TRUE": "TRUE", "1": "TRUE", "FALSE": "FALSE", "0": "FALSE"}.get(body.upper())   # BOOL
+    value = {"TRUE": "TRUE", "1": "TRUE", "FALSE": "FALSE", "0": "FALSE"}.get(body.upper())   # BOOL#...
     if value is None:
         raise STError("parse", f"invalid BOOL literal {text!r}", line)
     return Token("KW", value, line)

@@ -1,43 +1,51 @@
-"""Juge la réponse d'un modèle : du texte brut jusqu'au verdict « réussi » ou « échoué »."""
+"""Judge a model's answer, from raw text to a pass/fail verdict.
 
-import re                                              # expressions régulières, pour trouver les blocs de code
-from dataclasses import dataclass                      # pour le résultat structuré
+The checks run from the cheapest to the most expensive and stop at the first failure:
+extract the code, compile it (lexer, parser, type checks), check the required interface,
+then run every test scenario on the simulator.
+"""
 
-from slm_plc_bench.scenarios import run_scenario       # joue un scénario (étape 2.3)
-from slm_plc_bench.st import STError, compile_st       # compilateur + type d'erreur du simulateur
-from slm_plc_bench.tasks import Task                   # la description d'une tâche
+import re
+from dataclasses import dataclass
 
-FENCE = re.compile(r"```[a-zA-Z0-9_-]*\s*\n(.*?)```", re.DOTALL)   # un bloc ```langage ... ``` ; (.*?) capture le contenu
+from slm_plc_bench.scenarios import run_scenario
+from slm_plc_bench.st import STError, compile_st
+from slm_plc_bench.tasks import Task
+
+FENCE = re.compile(r"```[a-zA-Z0-9_-]*\s*\n(.*?)```", re.DOTALL)   # a ```lang ... ``` block
 
 
 @dataclass
-class Verdict:                                         # le résultat du jugement
-    valid: bool                                        # le code compile et a la bonne interface
-    passed: bool                                       # il passe TOUS les scénarios
-    stage: str                                         # où ça s'est arrêté : extract, parse, semantic, interface, simulation, ok
-    message: str                                       # explication détaillée (servira de retour au modèle)
-    scenarios_passed: int = 0                          # nombre de scénarios réussis
-    scenarios_total: int = 0                           # nombre de scénarios de la tâche
+class Verdict:
+    """Result of judging one answer."""
+
+    valid: bool                                        # compiles and has the required interface
+    passed: bool                                       # also passes every scenario
+    stage: str                                         # where it stopped: extract, parse, semantic, interface, simulation, ok
+    message: str                                       # detailed explanation, also usable as feedback to the model
+    scenarios_passed: int = 0
+    scenarios_total: int = 0
 
 
 def extract_code(answer: str) -> str | None:
-    """Trouve le FUNCTION_BLOCK dans la réponse du modèle, ou None s'il n'y en a pas."""
-    for block in FENCE.findall(answer):                # chaque bloc de code délimité par ```
-        if "FUNCTION_BLOCK" in block.upper():          # on garde le premier qui contient un FUNCTION_BLOCK
+    """Find the FUNCTION_BLOCK in a model answer, or return None."""
+    for block in FENCE.findall(answer):
+        if "FUNCTION_BLOCK" in block.upper():
             return block.strip()
-    upper = answer.upper()                             # pas de bloc ``` : on cherche le code directement dans le texte
-    start = upper.find("FUNCTION_BLOCK")               # position du début (-1 si absent)
-    end = upper.rfind("END_FUNCTION_BLOCK")            # position de la DERNIÈRE fin (-1 si absente)
+    # No fenced block: look for the code directly in the text.
+    upper = answer.upper()
+    start = upper.find("FUNCTION_BLOCK")
+    end = upper.rfind("END_FUNCTION_BLOCK")
     if start != -1 and end != -1:
-        return answer[start:end + len("END_FUNCTION_BLOCK")]   # on découpe du début à la fin incluse
-    return None                                        # aucun code trouvé
+        return answer[start:end + len("END_FUNCTION_BLOCK")]
+    return None
 
 
 def check_interface(fb, task: Task) -> None:
-    """Lève une STError si une entrée ou une sortie demandée manque ou a le mauvais type."""
-    for section, wanted in (("VAR_INPUT", task.inputs), ("VAR_OUTPUT", task.outputs)):   # entrées puis sorties
-        for name, typ in wanted.items():               # ex. name = "Start", typ = "BOOL"
-            decl = fb.decls.get(name.upper())          # le simulateur range les noms en majuscules
+    """Raise STError if a required input or output is missing or has the wrong type."""
+    for section, wanted in (("VAR_INPUT", task.inputs), ("VAR_OUTPUT", task.outputs)):
+        for name, typ in wanted.items():
+            decl = fb.decls.get(name.upper())          # ST is case-insensitive: the simulator stores names in upper case
             if decl is None or decl.section != section:
                 raise STError("interface", f"missing {section} {name} : {typ};")
             if decl.type != typ.upper():
@@ -45,27 +53,27 @@ def check_interface(fb, task: Task) -> None:
 
 
 def verify(answer: str, task: Task) -> Verdict:
-    """La chaîne complète, du moins cher au plus cher, arrêtée à la première erreur."""
-    code = extract_code(answer)                        # 1. extraire
+    """Run the full verification chain on one answer."""
+    code = extract_code(answer)
     if code is None:
         return Verdict(False, False, "extract", "no FUNCTION_BLOCK ... END_FUNCTION_BLOCK found in the answer")
     try:
-        fb = compile_st(code)                          # 2. compiler (lexer + parser + types)
-        check_interface(fb, task)                      # 3. vérifier l'interface
-    except STError as error:                           # échec : code invalide, on dit où et pourquoi
+        fb = compile_st(code)
+        check_interface(fb, task)
+    except STError as error:
         return Verdict(False, False, error.stage, str(error))
 
-    total = len(task.scenarios)                        # 4. jouer les scénarios
-    failures = []                                      # messages des scénarios ratés
+    total = len(task.scenarios)
+    failures = []
     for scenario in task.scenarios:
         try:
-            failure = run_scenario(fb, scenario, task.cycle_ms)   # None si le scénario passe
-        except STError as error:                       # erreur pendant l'exécution (ex. division par zéro)
+            failure = run_scenario(fb, scenario, task.cycle_ms)
+        except STError as error:                       # runtime error, e.g. a division by zero
             failure = f"scenario '{scenario['name']}': {error}"
         if failure is not None:
             failures.append(failure)
-    passed = total - len(failures)                     # scénarios réussis
-    if failures:                                       # valide mais faux : on donne le premier échec
+    passed = total - len(failures)
+    if failures:                                       # valid but wrong: report the first failing scenario
         return Verdict(True, False, "simulation",
                        f"{passed}/{total} scenarios passed. First failure: {failures[0]}", passed, total)
-    return Verdict(True, True, "ok", "all scenarios passed", passed, total)   # 5. tout est bon
+    return Verdict(True, True, "ok", "all scenarios passed", passed, total)

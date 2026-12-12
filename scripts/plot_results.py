@@ -1,22 +1,22 @@
-"""Graphiques du README, calculés à partir des résultats (aucun appel de modèle).
+"""README charts, computed from recorded results (no model is called).
 
-Exemple : python -m scripts.plot_results results/*.jsonl
-Produit docs/success_by_model.png et docs/cost_per_success.png, plus une variante -dark de chacun
-(le README les affiche selon le thème clair ou sombre de GitHub).
+Example: python -m scripts.plot_results results/*.jsonl
+Writes docs/success_by_model.png and docs/cost_per_success.png, plus a -dark variant of each
+(the README picks one according to GitHub's light or dark theme).
 """
 
-import argparse                                        # options
+import argparse
 from pathlib import Path
 
-import matplotlib                                      # graphiques
-matplotlib.use("Agg")                                  # pas de fenêtre : on écrit des fichiers PNG
+import matplotlib
+matplotlib.use("Agg")                                  # no window: write PNG files
 import matplotlib.pyplot as plt
 
-from scripts.cascade import load_records               # mêmes données que l'étape 7
+from scripts.cascade import load_records
 from slm_plc_bench.cascade import run_cascade
 from slm_plc_bench.metrics import wilson_interval
 
-THEMES = {                                             # palette validée (daltonisme, contraste) pour chaque thème
+THEMES = {                                             # palettes checked for colour blindness and contrast
     "light": {"bg": "#ffffff", "ink": "#191919", "ink2": "#666666", "grid": "#e7e7e7", "axis": "#c2c2c2",
               "zero": "#257de0", "few": "#f47230"},
     "dark": {"bg": "#0d1117", "ink": "#efefef", "ink2": "#9c9c9c", "grid": "#303030", "axis": "#474747",
@@ -29,7 +29,7 @@ NAMES = {"qwen-1.5b": "Qwen 1.5B", "qwen-7b": "Qwen 7B", "qwen-14b": "Qwen 14B",
 
 
 def rate(runs: dict) -> tuple[float, float, float, int]:
-    """Taux de réussite, bornes de Wilson et nombre d'essais."""
+    """Success rate, Wilson bounds and number of runs."""
     n = len(runs)
     s = sum(r["passed"] for r in runs.values())
     low, high = wilson_interval(s, n)
@@ -37,7 +37,7 @@ def rate(runs: dict) -> tuple[float, float, float, int]:
 
 
 def style(ax, t):
-    """Axes discrets : grille horizontale fine, pas de cadre."""
+    """Quiet axes: thin horizontal grid, no frame."""
     ax.set_facecolor(t["bg"])
     for side in ("top", "right", "left"):
         ax.spines[side].set_visible(False)
@@ -48,7 +48,7 @@ def style(ax, t):
 
 
 def success_chart(runs: dict, t: dict, path: Path) -> None:
-    """Réussite par modèle, zero-shot et few-shot, avec l'intervalle de confiance à 95 %."""
+    """Success by model, zero-shot and few-shot, with 95 % confidence intervals."""
     models = [m for m in LOCAL + CLOUD if f"{m} single" in runs]
     fig, ax = plt.subplots(figsize=(8, 4), dpi=150, facecolor=t["bg"])
     style(ax, t)
@@ -83,7 +83,7 @@ def success_chart(runs: dict, t: dict, path: Path) -> None:
 
 
 def cost_chart(runs: dict, t: dict, path: Path) -> None:
-    """Coût par tâche réussie : cloud seul contre cascades local → cloud (déclencheur tests)."""
+    """Cost per solved task: cloud alone vs local-to-cloud cascades (tests trigger)."""
     rows = []
     for cloud in CLOUD:
         key = f"{cloud} single"
@@ -120,7 +120,7 @@ def main() -> None:
     parser.add_argument("files", nargs="+")
     parser.add_argument("--out", default="docs")
     args = parser.parse_args()
-    runs = load_records(args.files)                    # configuration -> {(tâche, répétition): ligne}
+    runs = load_records(args.files)
     out = Path(args.out)
     out.mkdir(exist_ok=True)
     for theme, t in THEMES.items():

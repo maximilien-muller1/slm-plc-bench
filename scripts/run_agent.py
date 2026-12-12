@@ -1,32 +1,32 @@
-"""Lance l'agent LangGraph sur les tâches ; le vérificateur tourne comme serveur MCP dans un processus séparé.
+"""Run the LangGraph agent on the tasks; the verifier runs as an MCP server in a separate process.
 
-Exemples :
+Examples:
   python -m scripts.run_agent --local qwen-32b --cloud claude-haiku --trigger tests --prompt few-shot
   python -m scripts.run_agent --local qwen-7b --cloud claude-haiku --trigger compiler
 """
 
-import argparse                                        # options
-import asyncio                                         # le client MCP est asynchrone
-import json                                            # JSONL
-import statistics                                      # médiane
-import sys                                             # chemin de l'interpréteur Python courant
-import time                                            # horodatage du fichier
+import argparse
+import asyncio
+import json
+import statistics
+import sys
+import time
 from pathlib import Path
 
-from mcp import Client, StdioServerParameters          # client MCP (SDK 2.x)
+from mcp import Client, StdioServerParameters          # MCP Python SDK 2.x
 
 from slm_plc_bench.agent import build_graph, run_task, tool_result
 from slm_plc_bench.metrics import wilson_interval
 from slm_plc_bench.models import MODELS
 
-ROOT = Path(__file__).resolve().parent.parent          # racine du projet
+ROOT = Path(__file__).resolve().parent.parent
 
 
 async def main_async(args) -> None:
     local = MODELS[args.local]
     cloud = None if args.cloud == "none" else MODELS[args.cloud]
     server = StdioServerParameters(command=sys.executable, args=["-m", "slm_plc_bench.mcp_server"],
-                                   cwd=str(ROOT))      # le serveur MCP est un AUTRE processus, joint par stdio
+                                   cwd=str(ROOT))      # the server is another process, reached over stdio
     tag = f"agent-{args.trigger}" + ("-fewshot" if args.prompt == "few-shot" else "")
     out = ROOT / "results" / f"{time.strftime('%Y%m%d-%H%M%S')}-{tag}.jsonl"
     records = []
@@ -62,9 +62,9 @@ def main() -> None:
     parser.add_argument("--cloud", default="claude-haiku", choices=list(MODELS) + ["none"])
     parser.add_argument("--trigger", choices=["tests", "compiler"], default="tests")
     parser.add_argument("--prompt", choices=["zero-shot", "few-shot"], default="zero-shot")
-    parser.add_argument("--max-local-attempts", type=int, default=1)   # 1 = pas de correction locale (étape 6 : elle n'aide pas)
+    parser.add_argument("--max-local-attempts", type=int, default=1)   # 1 = no local repair (it did not help small models)
     parser.add_argument("--repeats", type=int, default=1)
-    parser.add_argument("--tasks", nargs="*")          # par défaut : toutes les tâches du serveur MCP
+    parser.add_argument("--tasks", nargs="*")          # default: every task listed by the MCP server
     asyncio.run(main_async(parser.parse_args()))
 
 
