@@ -2,8 +2,10 @@
 # Run the whole benchmark on every task, then the analyses and the charts.
 # About 1.5 hours on an M4 Max (the 32B Q8 model is the slowest); Claude API cost about $0.50.
 #
-# Run from anywhere, with Ollama running and, for the cloud models, ANTHROPIC_API_KEY set:
-#   bash scripts/run_all.sh
+# Run with Ollama running. For the cloud models, load the API key without echoing it (zsh),
+# and keep the Mac awake during the run:
+#   read -s "ANTHROPIC_API_KEY?API key: " && export ANTHROPIC_API_KEY
+#   caffeinate -i bash scripts/run_all.sh
 # Without an API key, only the local models run (no Claude, no cascade, no agent escalation).
 # The summary is written to results/SUMMARY.md and the charts to docs/.
 
@@ -77,7 +79,7 @@ echo "== 5. Analyses and charts =="
     python -m scripts.cascade results/*.jsonl
   fi
   echo -e "\n## Re-judging and format errors\n"
-  python -m scripts.rescore $(find results -name '*.jsonl' -newer results/.run_start)   # this run only
+  python -m scripts.rescore $(find results -name '*-single*.jsonl' -newer results/.run_start)   # this run only
   echo
   python -m scripts.compare_prompts results/*.jsonl --model qwen-7b --show 03_parts_counter
 } >> "$SUMMARY" 2>&1
