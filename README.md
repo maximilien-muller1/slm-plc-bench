@@ -8,14 +8,14 @@
 
 ## Key findings
 
-5 tasks × 3 repeats, Qwen2.5-Coder 1.5B / 7B / 14B / 32B (local, Ollama, Q4) vs Claude Haiku 5.5 and Sonnet 5.5 (API).
+15 tasks × 3 repeats, Qwen2.5-Coder 1.5B / 7B / 14B / 32B (local, Ollama) vs Claude Haiku 5.5 and Sonnet 5.5 (API).
 
-1. **Valid is not correct.** The 7B model writes code that compiles 100 % of the time but behaves correctly only 20 % of the time. A compiler check alone would accept it.
-2. **Size matters, self-repair does not (for small models).** Success grows with size (0 → 20 → 40 → 60 % from 1.5B to 32B, with format errors fixed). Feeding verifier errors back gives **no gain**: small models return the same code. Their failures come from not knowing the language (invented keywords), not from inattention.
-3. **One solved example in the prompt helps some models and hurts others.** It lifts the 32B from 60 % to **80 %** (close to Haiku's 87 %) and removes the 14B's format errors, but drops the 7B from 20 % to 0 %. Prompt changes must be measured per model.
-4. **The cheap cloud model wins alone; a cascade wins overall.** Claude Haiku reaches 87 % for under $0.001 per solved task. A **32B → Haiku cascade** with a behavioural check solves every run while **avoiding 60 % of cloud calls** (cost per success ÷2.4, latency ×3). With the few-shot 32B, it matches Haiku (87 %) while **avoiding 80 % of cloud calls** (cost per success ÷3.7): the best cascade pairs models that fail on different tasks.
-5. **A cascade is only as good as its trigger.** With a compiler-only check, wrong-but-valid local code is never escalated: up to 12 wrong answers out of 15 pass silently.
-6. **Only large gaps are statistically solid on 5 tasks.** Local ≤ 14B vs cloud is significant (exact McNemar p ≤ 0.02); best-of-N vs single shot and 32B vs Haiku are not. More tasks is the main next step.
+1. **Valid is not correct.** The 32B model writes code that compiles 87 % of the time but behaves correctly 47 % of the time. A cascade that trusts the compiler lets 18 wrong answers out of 45 reach "production" without any alert.
+2. **The gap between local and cloud is large and real.** The best local configuration (32B with a few-shot prompt) solves 53 % of runs; Claude Haiku solves 89 %. This gap is significant even when each task counts once (exact McNemar p = 0.03). The 7B and 14B stay at 13 % with the default prompt.
+3. **A local-first cascade keeps the quality and halves the cloud calls.** 32B first, Haiku only when the test scenarios fail: **96 % success, 47 % of cloud calls avoided**, cost per solved task ÷1.8, latency ×2. The same design run for real, as a **LangGraph agent calling the verifier through MCP**, gave 93 % with the same 47 % escalation, confirming the simulation.
+4. **Cheap tricks do not fix small models.** Feeding verifier errors back gives no gain (the models return the same code); a solved example in the prompt helps the 14B (13 → 33 %) and the 32B (47 → 53 %) but the 7B copies its structure; none of these changes is significant at task level.
+5. **8-bit weights buy nothing here.** The 32B scores 44 % in Q8 vs 47 % in the default 4-bit (Q4_K_M), for 38 GB of memory instead of 24 GB and 40 % more latency. Q4 is the right trade-off.
+6. **The judge and the statistics were checked, not trusted.** Re-judging found one false negative (an IEC typed literal, `DINT#1`, now accepted). A naming clash (`tOn : TON`, invalid because ST is case-insensitive) costs Sonnet 5 runs: with format errors fixed it reaches 98 %, so the Haiku/Sonnet ranking depends on a convention. Counting the 3 repeats of a task as independent runs overstated significance (p = 0.004 became p = 0.25 at task level).
 
 Interview-style summary (in French): [`notes/pitch.md`](notes/pitch.md).
 
@@ -51,6 +51,60 @@ To give the tools to Claude Desktop, add to its `claude_desktop_config.json` (ad
 
 
 ## Detailed results
+
+### Main run: 15 tasks × 3 repeats (12 December 2026)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/success_by_model-dark.png">
+  <img alt="Task success by model and prompt, with 95 % confidence intervals" src="docs/success_by_model.png">
+</picture>
+
+| Model | Memory in use | Zero-shot success | Few-shot success | Median latency | Cost per solved task |
+|---|---|---|---|---|---|
+| qwen2.5-coder:1.5b | 1.7 GB | 0 % | 7 % | 1.1 s | $0 |
+| qwen2.5-coder:7b | 5.7 GB | 13 % | 13 % | 4.1 s | $0 |
+| qwen2.5-coder:14b | 12 GB | 13 % | 33 % | 7.2 s | $0 |
+| qwen2.5-coder:32b | 24 GB | 47 % | 53 % | 10.6 s | $0 |
+| qwen2.5-coder:7b, Q8 | 8.9 GB | 0 % | | 4.0 s | $0 |
+| qwen2.5-coder:32b, Q8 | 38 GB | 44 % | 40 % | 14.6 s | $0 |
+| Claude Haiku 5.5 | cloud | 89 % (91 % re-judged, 96 % format fixed) | | 5.7 s | $0.00086 |
+| Claude Sonnet 5.5 | cloud | 87 % (98 % format fixed) | | 5.9 s | $0.0098 |
+
+*Memory in use*: size reported by Ollama for the loaded model with a 32k-token context (weights plus KV cache). Local models are Q4_K_M unless marked Q8. *Re-judged*: the same answers judged by the corrected verifier. *Format fixed*: a forgotten `END_FUNCTION_BLOCK` added or a variable named like a type (`tOn`) renamed, then judged again ([`scripts/rescore.py`](scripts/rescore.py)). Latencies are on an M4 Max under sustained load (the GPU throttles at about 80 °C).
+
+**Cascade and agent** (local model first, Claude Haiku only when the trigger rejects the answer):
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/cost_per_success-dark.png">
+  <img alt="Cost per solved task: cloud alone vs local-to-cloud cascade" src="docs/cost_per_success.png">
+</picture>
+
+| Configuration | Trigger | Success [95 % CI] | Sent to cloud | Silent failures | Cost per success | Median latency |
+|---|---|---|---|---|---|---|
+| Claude Haiku alone | | 89 % [77, 95] | 100 % | 0 | $0.00086 | 5.7 s |
+| **32B → Haiku** (simulated) | tests | **96 % [85, 99]** | **53 %** | 0 | **$0.00049** | 12.0 s |
+| 32B few-shot → Haiku (simulated) | tests | 91 % [79, 96] | 47 % | 0 | $0.00047 | 14.7 s |
+| **32B few-shot → Haiku, LangGraph agent + MCP** (real, 15 runs) | tests | **93 % [70, 99]** | **47 %** | 0 | $0.00047 | 14.0 s |
+| 32B → Haiku (simulated) | compiler | 60 % [45, 73] | 13 % | **18** | $0.00023 | 10.6 s |
+| 32B few-shot → Haiku, agent (real) | compiler | 67 % [42, 85] | 13 % | 5 | $0.00021 | 10.8 s |
+
+*Silent failures*: wrong local answers accepted by the trigger. The *tests* trigger assumes test scenarios exist for every request.
+
+**Which differences are real?** Repeats of a task at temperature 0 are nearly identical, so the comparison counts a task as solved when most of its repeats are, then applies an exact McNemar test on the 15 tasks ([`scripts/stats.py`](scripts/stats.py)):
+
+| Comparison | Per run (45) | Per task (15) | Verdict |
+|---|---|---|---|
+| 32B few-shot vs Claude Haiku | 1 vs 17, p < 0.001 | 0 vs 6, p = 0.031 | significant |
+| 14B vs Claude Haiku | 0 vs 34, p < 0.001 | 0 vs 12, p < 0.001 | significant |
+| 14B zero-shot vs few-shot | 0 vs 9, p = 0.004 | 0 vs 3, p = 0.25 | not significant |
+| 7B Q4 vs 7B Q8 | 6 vs 0, p = 0.031 | 2 vs 0, p = 0.50 | not significant |
+| 32B Q4 vs 32B Q8 | 5 vs 4, p = 1 | 2 vs 1, p = 1 | no difference |
+
+**Checking the judge.** Every answer was re-judged with the current verifier: one Haiku answer had been rejected for an IEC typed literal (`DINT#1`), which the simulator now accepts. The other parse errors of Claude are all the same naming clash (`tOn : TON`). Local parse errors include `CASE` statements, which the prompt explicitly forbids, and members that do not exist (`R_TRIG.ET`). The 7B's few-shot failures show it copying the example: `IF ButtonEdge.Q AND NOT Cancel` in the example becomes `IF PartEdge.Q AND NOT Reset` in its parts counter, with the reset in the wrong place.
+
+## Earlier runs on the first 5 tasks
+
+The sections below are kept as the project's history; the repair loop and best-of-N were only run on these 5 tasks.
 
 ### Step 4: first benchmark (5 tasks × 3 repeats, single shot, 5 December 2026)
 
@@ -182,13 +236,6 @@ What the numbers say:
 - **The same example hurts the 7B (20 → 0 %),** which loses the parts counter it solved before. A prompt change has to be measured per model; it cannot be assumed to help.
 - None of these per-model changes is significant on 15 runs, and the effects go in both directions: few-shot is a model-specific setting, not a universal fix.
 
-### Limitations
-- 5 tasks are too few to separate strong models (Haiku and Sonnet are near the ceiling); see step 5.
-- The local models run at temperature 0 and give almost the same answer at every repeat, so their 15 runs are close to 5 independent ones. The Claude API's OpenAI-compatible endpoint rejects temperatures below 1 for these models, so Claude runs at its default temperature.
-- The verifier is a simulator for a subset of IEC 61131-3, not a vendor compiler. Code outside the subset (e.g. `METHOD`) is rejected even when a vendor compiler would accept it.
-- With 15 runs per model, a gap such as 20 % vs 33 % is 3 vs 5 successes: it is a trend, not yet a significant result (step 5).
-- The lenient re-scoring of best-of-N runs only re-judges the last sample of each task.
-
 ### Step 1: local inference on an M4 Max (64 GB), Ollama, temperature 0
 
 | | qwen2.5-coder:1.5b | qwen2.5-coder:7b |
@@ -209,6 +256,26 @@ Main findings:
 
 Detailed protocol and analysis: [`notes/etape1_mesures.md`](notes/etape1_mesures.md) (in French).
 
+## Limitations
+- 15 tasks written for this project: only large differences are statistically solid, and the task set has not been reviewed by an automation engineer.
+- The local models run at temperature 0 and give almost the same answer at every repeat, so significance is computed per task. The Claude API's OpenAI-compatible endpoint rejects temperatures below 1 for these models, so Claude runs at its default temperature.
+- The verifier is a simulator for a subset of IEC 61131-3, not a vendor compiler. Code outside the subset (e.g. `METHOD`, `CASE`) is rejected even when a vendor compiler would accept it; the prompt states the subset.
+- The *tests* trigger of the cascade assumes test scenarios exist for every request; local inference is counted as free (no hardware or energy cost).
+- The agent was run once per task (15 runs); the repair loop and best-of-N only on the first 5 tasks.
+
+## Related work
+
+Generating IEC 61131-3 Structured Text with language models is an active research topic: ST is rare in public training data, and a program that compiles can still behave wrongly when it runs.
+
+- **Koziolek et al.** (ABB, 2023, [arXiv:2305.15809](https://arxiv.org/abs/2305.15809)): 100 natural-language prompts in 10 control-logic categories, an exploratory study evaluated by hand.
+- **LLM4PLC** (Fakih et al., ICSE-SEIP 2024, [arXiv:2401.05443](https://arxiv.org/abs/2401.05443)): an iterative pipeline that guides generation with grammar checkers, compilers and model checkers, plus LoRA fine-tuning.
+- **Agents4PLC** (Liu et al., 2024, [arXiv:2410.14209](https://arxiv.org/abs/2410.14209)): a multi-agent system built with LangGraph, evaluated on a benchmark of human-verified formal specifications and reference code.
+- **Haag et al.** (Siemens, 2024, [arXiv:2410.22159](https://arxiv.org/abs/2410.22159)): compiler and LLM-judge feedback used to train a model for ST.
+- **PLCWorld** (2026, [arXiv:2610.02982](https://arxiv.org/abs/2610.02982)): 100 tasks run in closed loop against a simulated plant, scoring task success and safety violations separately.
+- **CycleBench** (2026, [arXiv:2610.28675](https://arxiv.org/abs/2610.28675)): 301 tasks and 684 scenarios, with every output compared after every scan; 84 % of outcomes compile but only 72 % behave correctly.
+
+This project is similar in spirit to CycleBench's scan-by-scan evaluation, at a much smaller scale (15 tasks). Its focus is different: **small open-weight models running locally versus cloud models**, measured by **cost per solved task**, with a **local-to-cloud cascade** and **mutation testing of the test scenarios themselves**. Its tasks are new and unpublished, which limits the risk that models have memorized them; the price is a small benchmark in which only large differences are statistically significant.
+
 ## Roadmap
 
 - [x] Step 0: project setup, local model served with Ollama through an OpenAI-compatible API
@@ -222,7 +289,7 @@ Detailed protocol and analysis: [`notes/etape1_mesures.md`](notes/etape1_mesures
 - [x] Step 7: simulated cascade (local model first, escalation to Claude Haiku) with a tests or compiler trigger
 - [x] Step 8: few-shot prompt variant (one solved example teaching the syntax)
 - [x] Step 9: key findings, interview summary ([`notes/pitch.md`](notes/pitch.md))
-- [x] Step 10: 10 more tasks (15 in total, 51 mutants), quantization variants (Q8 vs Q4), verifier as an MCP server, LangGraph agent, charts, continuous integration (results of the 15-task run: in progress)
+- [x] Step 10: 10 more tasks (15 in total, 51 mutants), quantization variants (Q8 vs Q4), verifier as an MCP server, LangGraph agent, charts, continuous integration 
 - [ ] **Next:** more tasks again, and grammar-constrained generation
 - [ ] Light fine-tuning (LoRA) of a small model on Structured Text
 
