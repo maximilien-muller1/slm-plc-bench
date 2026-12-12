@@ -20,6 +20,8 @@ def label(record: dict) -> str:
             strategy += f"-rt{record['retry_temperature']}"   # relance à température > 0
     elif strategy == "best_of_n":
         strategy = f"bestof{record['n']}"              # nombre de tirages
+    if record.get("prompt") == "few-shot":
+        strategy += "-fewshot"                         # étape 8 : prompt avec un exemple résolu
     return f"{record['model']} {strategy}"
 
 

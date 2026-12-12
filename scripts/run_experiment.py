@@ -5,6 +5,7 @@ Exemples :
   python -m scripts.run_experiment --strategy repair --feedback full --models qwen-7b --repeats 3
   python -m scripts.run_experiment --strategy repair --retry-temperature 0.7 --models qwen-7b
   python -m scripts.run_experiment --strategy best-of-n --n 5 --temperature 0.8 --models qwen-7b qwen-14b
+  python -m scripts.run_experiment --prompt few-shot --models qwen-1.5b qwen-7b qwen-14b qwen-32b
 """
 
 import argparse                                        # lire les options de la ligne de commande
@@ -24,6 +25,7 @@ def main() -> None:
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--strategy", choices=["single", "repair", "best-of-n"], default="single")   # un essai, boucle de correction, ou n tirages
     parser.add_argument("--feedback", choices=["full", "compiler"], default="full")     # retour complet ou compilateur seul
+    parser.add_argument("--prompt", choices=["zero-shot", "few-shot"], default="zero-shot")   # exemple résolu ou non (étape 8)
     parser.add_argument("--max-attempts", type=int, default=3)                          # budget d'essais de la boucle
     parser.add_argument("--retry-temperature", type=float, default=None)                # température des essais 2+ (boucle)
     parser.add_argument("--n", type=int, default=5)                                     # nombre de tirages (best-of-n)
@@ -33,6 +35,8 @@ def main() -> None:
     tasks = load_tasks("tasks")                        # on lance depuis la racine du projet
     tag = {"single": "single", "repair": f"repair-{args.feedback}",          # la stratégie apparaît dans le nom du fichier
            "best-of-n": f"bestof{args.n}-t{args.temperature}"}[args.strategy]
+    if args.prompt == "few-shot":
+        tag += "-fewshot"                              # la variante de prompt apparaît aussi dans le nom du fichier
     if args.strategy == "repair" and args.retry_temperature is not None:
         tag += f"-rt{args.retry_temperature}"
     out = Path("results") / f"{time.strftime('%Y%m%d-%H%M%S')}-{tag}.jsonl"   # un fichier par expérience, horodaté
@@ -43,7 +47,7 @@ def main() -> None:
             for repeat in range(args.repeats):
                 for task in tasks:
                     if args.strategy == "single":
-                        record = run_one(cfg, task, repeat)   # un seul essai (étape 4)
+                        record = run_one(cfg, task, repeat, prompt=args.prompt)   # un seul essai (étapes 4 et 8)
                     elif args.strategy == "repair":   # boucle de correction (étape 6)
                         record = run_repair(cfg, task, repeat, args.max_attempts, args.feedback,
                                             retry_temperature=args.retry_temperature)

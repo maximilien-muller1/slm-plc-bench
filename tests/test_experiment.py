@@ -107,3 +107,34 @@ def test_retry_temperature_applies_from_second_attempt():
         return Completion("no code" if len(temps) == 1 else fence(TANK.reference), 10, 5, 1.0)
     run_repair(FAKE, TANK, 0, call=call, retry_temperature=0.7)
     assert temps == [0.0, 0.7]                         # 1er essai à 0, la relance à 0,7
+
+
+# --- Étape 8 : prompt few-shot ---
+
+def test_few_shot_adds_one_solved_example_before_the_task():
+    from slm_plc_bench.prompts import EXAMPLE_ANSWER
+    messages = task_messages(TASKS[0], "few-shot")
+    assert [m["role"] for m in messages] == ["system", "user", "assistant", "user"]   # règles, exemple, réponse, tâche
+    assert messages[2]["content"] == EXAMPLE_ANSWER
+    assert TASKS[0].spec in messages[3]["content"]     # la vraie tâche arrive en dernier
+
+
+def test_few_shot_example_is_correct_code():
+    """L'exemple doit être juste : un exemple faux apprendrait des erreurs au modèle."""
+    from slm_plc_bench.prompts import EXAMPLE_ANSWER
+    from slm_plc_bench.scenarios import run_scenario
+    from slm_plc_bench.st import compile_st
+    from slm_plc_bench.verify import extract_code
+    fb = compile_st(extract_code(EXAMPLE_ANSWER))
+    scenario = {"name": "timed_run", "steps": [
+        {"set": {"Button": True, "Cancel": False}, "expect": {"Conveyor": True}},   # appui : démarre
+        {"set": {"Button": False}, "for_ms": 2900, "expect": {"Conveyor": True}},   # tourne pendant ~3 s
+        {"for_ms": 200, "expect": {"Conveyor": False}},                             # puis s'arrête seul
+        {"set": {"Button": True}, "expect": {"Conveyor": True}},                    # nouvel appui : redémarre
+        {"set": {"Cancel": True}, "expect": {"Conveyor": False}}]}                  # Cancel : arrêt immédiat
+    assert run_scenario(fb, scenario, 10) is None
+
+
+def test_few_shot_example_does_not_solve_a_benchmark_task():
+    from slm_plc_bench.prompts import EXAMPLE_ANSWER
+    assert all(t.fb_name not in EXAMPLE_ANSWER for t in TASKS)   # aucun nom de bloc du benchmark

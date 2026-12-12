@@ -9,12 +9,13 @@ from slm_plc_bench.tasks import Task                   # une tâche
 from slm_plc_bench.verify import extract_code, verify  # le juge + extraction du code
 
 
-def run_one(cfg: ModelConfig, task: Task, repeat: int, temperature: float = 0.0) -> dict:
+def run_one(cfg: ModelConfig, task: Task, repeat: int, temperature: float = 0.0, prompt: str = "zero-shot") -> dict:
     """Un essai : appel du modèle, jugement, et une ligne de résultat (dictionnaire)."""
-    completion = call_model(cfg, task_messages(task), temperature)   # le modèle répond
+    completion = call_model(cfg, task_messages(task, prompt), temperature)   # le modèle répond
     verdict = verify(completion.text, task)            # le vérificateur juge
     return {                                           # tout ce qu'on veut analyser ensuite
         "model": cfg.name, "task": task.id, "difficulty": task.difficulty, "repeat": repeat,
+        "prompt": prompt,                              # zero-shot ou few-shot (étape 8)
         "valid": verdict.valid, "passed": verdict.passed, "stage": verdict.stage,
         "scenarios_passed": verdict.scenarios_passed, "scenarios_total": verdict.scenarios_total,
         "message": verdict.message,
