@@ -1,6 +1,6 @@
 # slm-plc-bench
 
-> 🚧 **Work in progress.** The project is being built step by step; only the steps checked in the roadmap are done. **First benchmark results are below** (5 tasks, 4 models). Next: repair loop and cascade, to see how far verification can lift the small models.
+> 🚧 **Work in progress.** The project is being built step by step; only the steps checked in the roadmap are done. **Results below**: 5 tasks, 6 models (Qwen2.5-Coder 1.5B to 32B locally, Claude Haiku and Sonnet), repair loop, best-of-N, confidence intervals and a local-to-cloud cascade. Next: more tasks.
 
 **Can small, local language models write reliable PLC code, and at what cost compared to large models?**
 
@@ -195,9 +195,9 @@ Detailed protocol and analysis: [`notes/etape1_mesures.md`](notes/etape1_mesures
 - [x] Step 4: benchmark runner (local models + Claude API through one client), JSONL logging, first results and error analysis
 - [x] Step 6: repair loop (full or compiler-only feedback), verifier-guided sampling (best-of-N), model size (1.5B to 32B), lenient re-scoring
 - [x] Step 5: Wilson confidence intervals and exact McNemar tests on paired runs
+- [x] Step 7: simulated cascade (local model first, escalation to Claude Haiku) with a tests or compiler trigger
 - [ ] **Next:** more tasks (the main limit of every comparison above)
 - [ ] Knowledge levers for small models: few-shot example, light fine-tuning (LoRA)
-- [x] Step 7: simulated cascade (local model first, escalation to Claude Haiku) with a tests or compiler trigger
 - [ ] Metrics, statistics and report
 - [ ] Extensions (constrained generation, quantization, agents)
 
