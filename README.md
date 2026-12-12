@@ -137,6 +137,27 @@ Paired comparisons on the same 15 runs (exact McNemar test):
 
 What survives: **small local models (≤ 14B) are clearly below the cloud models, and the 32B is clearly above the 1.5B.** What does not, yet: best-of-5 vs single shot, and 32B vs Haiku. A non-significant result is not proof of equality; it means 5 tasks are too few to tell. The intervals are also optimistic: repeats of the same task at temperature 0 are nearly identical, so the effective sample size is closer to 5 than 15. More tasks is the main next step for the benchmark.
 
+### Step 7: local first, cloud only when needed (12 December 2026)
+
+A cascade sends every request to a local model first and escalates to Claude Haiku only when a trigger rejects the local answer. It is simulated from the recorded runs ([`scripts/cascade.py`](scripts/cascade.py)): for the same task and repeat, the cloud call would receive exactly the same prompt.
+
+| Configuration | Trigger | Success [95 % CI] | Sent to cloud | Silent failures | Cost / success | Median latency |
+|---|---|---|---|---|---|---|
+| Claude Haiku alone | | 87 % [62, 96] | 100 % | 0 | $0.00074 | 3.6 s |
+| Qwen 7B → Haiku | tests | 87 % [62, 96] | 80 % | 0 | $0.00067 | 5.7 s |
+| Qwen 7B → Haiku | compiler | 20 % [7, 45] | 0 % | **12** | $0 | 2.2 s |
+| Qwen 14B → Haiku | tests | 87 % [62, 96] | 80 % | 0 | $0.00064 | 7.5 s |
+| Qwen 14B → Haiku | compiler | 67 % [42, 85] | 60 % | 3 | $0.00050 | 7.5 s |
+| **Qwen 32B → Haiku** | **tests** | **100 % [80, 100]** | **40 %** | 0 | **$0.00031** | 10.3 s |
+| Qwen 32B → Haiku | compiler | 60 % [36, 80] | 0 % | 6 | $0 | 9.3 s |
+
+*Trigger*: the local answer is kept if it passes the test scenarios (*tests*) or only if it compiles (*compiler*). *Silent failures*: wrong local answers accepted by the trigger, which would reach production without any alert.
+
+What the numbers say:
+- **With a behavioural check, 32B → Haiku avoids 60 % of cloud calls and solves every run**: the two models fail on different tasks, so the cascade does better than either alone. Cost per success is 2.4× lower than Haiku alone, at about 3× the latency.
+- **A cascade is only as good as its trigger.** With a compiler check only, the 7B never escalates (its code always compiles) and 12 wrong answers out of 15 pass silently. Valid-but-wrong code is the worst case for a cascade.
+- Caveats: the *tests* trigger assumes test scenarios exist for every request, which is rarely true in practice; 100 % vs 87 % is 15 vs 13 successes and is not significant (exact McNemar p = 0.5); local inference is counted as free, which ignores hardware and energy.
+
 ### Limitations
 - 5 tasks are too few to separate strong models (Haiku and Sonnet are near the ceiling); see step 5.
 - The local models run at temperature 0 and give almost the same answer at every repeat, so their 15 runs are close to 5 independent ones. The Claude API's OpenAI-compatible endpoint rejects temperatures below 1 for these models, so Claude runs at its default temperature.
@@ -176,7 +197,7 @@ Detailed protocol and analysis: [`notes/etape1_mesures.md`](notes/etape1_mesures
 - [x] Step 5: Wilson confidence intervals and exact McNemar tests on paired runs
 - [ ] **Next:** more tasks (the main limit of every comparison above)
 - [ ] Knowledge levers for small models: few-shot example, light fine-tuning (LoRA)
-- [ ] Cascade (small model first, escalation to a large one when the verifier fails)
+- [x] Step 7: simulated cascade (local model first, escalation to Claude Haiku) with a tests or compiler trigger
 - [ ] Metrics, statistics and report
 - [ ] Extensions (constrained generation, quantization, agents)
 
