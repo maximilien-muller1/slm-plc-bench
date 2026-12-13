@@ -10,15 +10,21 @@ import json
 
 from slm_plc_bench.cascade import TRIGGERS, run_cascade, summarize_cascade
 from scripts.stats import label
+from slm_plc_bench.tasks import load_tasks
+from slm_plc_bench.verify import rejudge
 
 
-def load_records(files: list[str]) -> dict:
-    """configuration -> {(task, repeat): full record}. The most recent run of a configuration wins."""
+def load_records(files: list[str], tasks: dict | None = None) -> dict:
+    """configuration -> {(task, repeat): full record}. The most recent run of a configuration wins.
+
+    With `tasks` (id -> Task), every saved answer is judged again by the current verifier."""
     runs = {}
     for path in sorted(files):                         # timestamped names: sorted = chronological
         with open(path, encoding="utf-8") as handle:
             for line in handle:
                 record = json.loads(line)
+                if tasks and record["task"] in tasks:
+                    record = rejudge(record, tasks[record["task"]])
                 runs.setdefault(label(record), {})[(record["task"], record["repeat"])] = record
     return runs
 
@@ -41,10 +47,12 @@ def alone(runs: dict) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("files", nargs="+")
-    parser.add_argument("--local", nargs="+", default=["qwen-7b single", "qwen-14b single", "qwen-32b single", "qwen-32b single-fewshot"])
+    parser.add_argument("--local", nargs="+", default=["qwen-7b single", "qwen-14b single", "qwen-32b single",
+                                                            "qwen-32b single-fewshot", "qwen-32b single-rag"])
     parser.add_argument("--cloud", default="claude-haiku single")
+    parser.add_argument("--rejudge", action="store_true", help="judge every saved answer again with the current verifier")
     args = parser.parse_args()
-    runs = load_records(args.files)
+    runs = load_records(args.files, {t.id: t for t in load_tasks("tasks")} if args.rejudge else None)
 
     print("| Configuration | Trigger | Success [95 % CI] | Sent to cloud | Silent failures | Total cost ($) | Cost / success ($) | Median latency (s) |")
     print("|---|---|---|---|---|---|---|---|")

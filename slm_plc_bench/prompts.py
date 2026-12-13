@@ -73,20 +73,28 @@ END_FUNCTION_BLOCK
 PROMPTS = ("zero-shot", "few-shot")
 
 
-def build_messages(spec: str, interface: str, prompt: str = "zero-shot") -> list[dict]:
-    """Messages sent to a model: rules, optional solved example, then specification and interface.
-
-    Kept separate from task_messages so that the agent, which reads tasks through MCP, sends
-    exactly the same prompt as the benchmark."""
-    user = (f"{spec}\n\nRequired interface:\n{interface}\n\n"
+def user_message(spec: str, interface: str) -> str:
+    """The request for one task: specification, then the required interface."""
+    return (f"{spec}\n\nRequired interface:\n{interface}\n\n"
             "You may add internal variables in a VAR section.")
+
+
+def build_messages(spec: str, interface: str, prompt: str = "zero-shot", examples: list[Task] = ()) -> list[dict]:
+    """Messages sent to a model: rules, optional solved examples, then specification and interface.
+
+    `examples` are benchmark tasks shown with their verified code before the request (the "rag" and
+    "random" prompts, see rag.py). Kept separate from task_messages so that the agent, which reads
+    tasks through MCP, sends exactly the same prompt as the benchmark."""
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     if prompt == "few-shot":                           # a previous exchange, already solved: question then answer
         messages += [{"role": "user", "content": EXAMPLE_SPEC},
                      {"role": "assistant", "content": EXAMPLE_ANSWER}]
-    return messages + [{"role": "user", "content": user}]
+    for example in examples:                           # same form: the example's request, then its verified code
+        messages += [{"role": "user", "content": user_message(example.spec, interface_text(example))},
+                     {"role": "assistant", "content": f"```st\n{example.reference.strip()}\n```"}]
+    return messages + [{"role": "user", "content": user_message(spec, interface)}]
 
 
-def task_messages(task: Task, prompt: str = "zero-shot") -> list[dict]:
+def task_messages(task: Task, prompt: str = "zero-shot", examples: list[Task] = ()) -> list[dict]:
     """Messages for one benchmark task."""
-    return build_messages(task.spec, interface_text(task), prompt)
+    return build_messages(task.spec, interface_text(task), prompt, examples)

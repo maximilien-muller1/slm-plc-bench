@@ -41,6 +41,12 @@
                     "expect": {
                         "Motor": true
                     }
+                },
+                {
+                    "for_ms": 60000,
+                    "expect": {
+                        "Motor": true
+                    }
                 }
             ]
         },

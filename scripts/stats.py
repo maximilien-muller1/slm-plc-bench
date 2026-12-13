@@ -9,6 +9,8 @@ import argparse
 import json
 
 from slm_plc_bench.metrics import mcnemar_exact, wilson_interval
+from slm_plc_bench.tasks import load_tasks
+from slm_plc_bench.verify import rejudge
 
 
 def label(record: dict) -> str:
@@ -20,22 +22,26 @@ def label(record: dict) -> str:
             strategy += f"-rt{record['retry_temperature']}"
     elif strategy == "best_of_n":
         strategy = f"bestof{record['n']}"
-    if record.get("prompt") == "few-shot" and not strategy.endswith("fewshot"):
-        strategy += "-fewshot"
+    suffix = {"few-shot": "fewshot", "rag": "rag", "random": "random"}.get(record.get("prompt"))
+    if suffix and not strategy.endswith(suffix):
+        strategy += f"-{suffix}"
     return f"{record['model']} {strategy}"
 
 
-def load(files: list[str]) -> dict:
+def load(files: list[str], tasks: dict | None = None) -> dict:
     """configuration -> {(task, repeat): passed}.
 
     Files are read in name order, which is chronological: when a configuration was run again,
-    the most recent run replaces the older one.
+    the most recent run replaces the older one. With `tasks` (id -> Task), every saved answer is
+    judged again by the current verifier, so that all configurations share the same judge.
     """
     runs = {}
     for path in sorted(files):
         with open(path, encoding="utf-8") as handle:
             for line in handle:
                 record = json.loads(line)
+                if tasks and record["task"] in tasks:
+                    record = rejudge(record, tasks[record["task"]])
                 key = (record["task"], record["repeat"])   # identifies a run, to pair two configurations
                 runs.setdefault(label(record), {})[key] = bool(record["passed"])
     return runs
@@ -53,8 +59,9 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("files", nargs="+")
     parser.add_argument("--compare", nargs=2, metavar=("A", "B"))
+    parser.add_argument("--rejudge", action="store_true", help="judge every saved answer again with the current verifier")
     args = parser.parse_args()
-    runs = load(args.files)
+    runs = load(args.files, {t.id: t for t in load_tasks("tasks")} if args.rejudge else None)
 
     print("| Configuration | Successes | Success | 95 % CI (Wilson) |")
     print("|---|---|---|---|")

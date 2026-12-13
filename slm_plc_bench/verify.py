@@ -27,6 +27,16 @@ class Verdict:
     scenarios_total: int = 0
 
 
+def rejudge(record: dict, task: Task) -> dict:
+    """A result record judged again by the current verifier. Records without a saved answer are kept as they are."""
+    if "answer" not in record:
+        return record
+    verdict = verify(record["answer"], task)
+    return {**record, "valid": verdict.valid, "passed": verdict.passed, "stage": verdict.stage,
+            "scenarios_passed": verdict.scenarios_passed, "scenarios_total": verdict.scenarios_total,
+            "message": verdict.message}
+
+
 def extract_code(answer: str) -> str | None:
     """Find the FUNCTION_BLOCK in a model answer, or return None."""
     for block in FENCE.findall(answer):

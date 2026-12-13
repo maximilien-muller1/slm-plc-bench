@@ -15,13 +15,14 @@ from slm_plc_bench.tasks import Task
 from slm_plc_bench.verify import extract_code, verify
 
 
-def run_one(cfg: ModelConfig, task: Task, repeat: int, temperature: float = 0.0, prompt: str = "zero-shot") -> dict:
+def run_one(cfg: ModelConfig, task: Task, repeat: int, temperature: float = 0.0, prompt: str = "zero-shot",
+            examples: list[Task] = ()) -> dict:
     """One run: call the model, judge the answer and return one result record."""
-    completion = call_model(cfg, task_messages(task, prompt), temperature)
+    completion = call_model(cfg, task_messages(task, prompt, examples), temperature)
     verdict = verify(completion.text, task)
     return {
         "model": cfg.name, "task": task.id, "difficulty": task.difficulty, "repeat": repeat,
-        "prompt": prompt,
+        "prompt": prompt, "examples": [example.id for example in examples],
         "valid": verdict.valid, "passed": verdict.passed, "stage": verdict.stage,
         "scenarios_passed": verdict.scenarios_passed, "scenarios_total": verdict.scenarios_total,
         "message": verdict.message,
