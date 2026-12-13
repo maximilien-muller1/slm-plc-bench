@@ -9,16 +9,20 @@ Cloud models need an `ANTHROPIC_API_KEY` environment variable.
 | Command | What it does |
 |---|---|
 | `python -m scripts.run_experiment --prompt few-shot --models qwen-32b claude-haiku` | Benchmark run (also `--strategy repair` or `best-of-n`) |
-| `python -m scripts.stats results/*.jsonl --compare "A" "B"` | Paired comparison of two configurations, per run and per task |
-| `python -m scripts.cascade results/*.jsonl` | Simulated local-to-cloud cascades from recorded runs |
+| `python -m scripts.run_experiment --prompt rag --models qwen-14b` | Retrieval-augmented prompt; `--prompt random` is the control |
+| `python -m scripts.show_retrieval` | The task retrieved for each task, with the words that weigh most |
+| `python -m scripts.rag_analysis results/*.jsonl --model qwen-14b` | Per task: example shown, success of each prompt, share of the example reused in the answer |
+| `python -m scripts.stats results/*.jsonl --rejudge --compare "A" "B"` | Paired comparison of two configurations, per run and per task; `--rejudge` judges every saved answer with the current verifier |
+| `python -m scripts.cascade results/*.jsonl --rejudge` | Simulated local-to-cloud cascades from recorded runs |
 | `python -m scripts.rescore results/*.jsonl` | Re-judge recorded answers with the current verifier |
 | `python -m scripts.run_agent --local qwen-32b --cloud claude-haiku` | LangGraph agent, verifier as an MCP server |
 | `python -m scripts.plot_results results/*.jsonl` | Charts in `docs/` |
-| `bash scripts/run_all.sh` | The full benchmark and every analysis (about 1.5 hours on an M4 Max) |
+| `bash scripts/run_all.sh` | The full benchmark and every analysis (about 2 hours on an M4 Max) |
 
 ## Strategies, cascade and agent
 
 - **Strategies** ([`slm_plc_bench/experiment.py`](../slm_plc_bench/experiment.py)): single answer with a zero-shot or few-shot prompt, repair loop with the verifier's error as feedback, best-of-N sampling.
+- **Retrieval-augmented prompts** ([`slm_plc_bench/rag.py`](../slm_plc_bench/rag.py)): the most similar of the 14 other tasks (BM25 on the specifications, leave-one-out) or, as a control, one drawn at random, shown with its verified code as an earlier solved exchange.
 - **Cascade and agent** ([`slm_plc_bench/cascade.py`](../slm_plc_bench/cascade.py), [`slm_plc_bench/agent.py`](../slm_plc_bench/agent.py)): a local model answers first and the task goes to the cloud only when a trigger rejects the answer, either the test scenarios or the compiler alone. The agent is a LangGraph state graph whose verify step calls the verifier as an MCP server ([`slm_plc_bench/mcp_server.py`](../slm_plc_bench/mcp_server.py)); by default it makes one local attempt before escalating.
 
 ```mermaid
@@ -57,6 +61,7 @@ slm_plc_bench/        benchmark package
   st/                 Structured Text lexer, parser, type checks and simulator
   verify.py           answer -> verdict (extract, compile, interface, scenarios)
   experiment.py       single run, repair loop, best-of-N
+  rag.py              BM25 retrieval of a solved task, random control
   cascade.py          simulated local-to-cloud cascade
   agent.py            LangGraph agent
   mcp_server.py       the verifier as MCP tools

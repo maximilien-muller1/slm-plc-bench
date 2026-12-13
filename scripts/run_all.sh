@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run the whole benchmark on every task, then the analyses and the charts.
-# About 1.5 hours on an M4 Max (the 32B Q8 model is the slowest); Claude API cost about $0.50.
+# About 2 hours on an M4 Max (the 32B Q8 model is the slowest); Claude API cost about $0.50.
 #
 # Run with Ollama running. For the cloud models, load the API key without echoing it (zsh),
 # and keep the Mac awake during the run:
@@ -30,12 +30,14 @@ memory() {                                             # memory used by the load
   echo -e "\n\`\`\`\n$(ollama ps)\n\`\`\`" >> "$SUMMARY"
 }
 
-echo "== 1. Local models, zero-shot and few-shot =="
+echo "== 1. Local models: zero-shot, few-shot, random solved task, retrieved solved task (RAG) =="
 echo -e "\n## Memory of the loaded models" >> "$SUMMARY"
 for model in qwen-1.5b qwen-7b qwen-14b qwen-32b; do
   run --models "$model"
   memory
   run --models "$model" --prompt few-shot
+  run --models "$model" --prompt random                # control: same prompt shape as RAG, example drawn at random
+  run --models "$model" --prompt rag
 done
 
 if [ "$CLOUD" = 1 ]; then
@@ -66,18 +68,21 @@ done
 echo "== 5. Analyses and charts =="
 {
   echo -e "\n## Success and confidence intervals\n"
-  python -m scripts.stats results/*.jsonl
+  python -m scripts.stats results/*.jsonl --rejudge     # --rejudge: older files are judged by the current verifier too
   for model in qwen-7b qwen-14b qwen-32b; do
-    python -m scripts.stats results/*.jsonl --compare "$model single" "$model single-fewshot" | tail -3
+    python -m scripts.stats results/*.jsonl --rejudge --compare "$model single" "$model single-fewshot" | tail -3
+    python -m scripts.stats results/*.jsonl --rejudge --compare "$model single-random" "$model single-rag" | tail -3
   done
-  python -m scripts.stats results/*.jsonl --compare "qwen-7b single" "qwen-7b-q8 single" | tail -3 || true
-  python -m scripts.stats results/*.jsonl --compare "qwen-32b single" "qwen-32b-q8 single" | tail -3 || true
+  python -m scripts.stats results/*.jsonl --rejudge --compare "qwen-7b single" "qwen-7b-q8 single" | tail -3 || true
+  python -m scripts.stats results/*.jsonl --rejudge --compare "qwen-32b single" "qwen-32b-q8 single" | tail -3 || true
   if [ "$CLOUD" = 1 ]; then
-    python -m scripts.stats results/*.jsonl --compare "qwen-32b single-fewshot" "claude-haiku single" | tail -3
-    python -m scripts.stats results/*.jsonl --compare "qwen-14b single" "claude-haiku single" | tail -3
+    python -m scripts.stats results/*.jsonl --rejudge --compare "qwen-32b single-fewshot" "claude-haiku single" | tail -3
+    python -m scripts.stats results/*.jsonl --rejudge --compare "qwen-14b single" "claude-haiku single" | tail -3
     echo -e "\n## Cascade\n"
-    python -m scripts.cascade results/*.jsonl
+    python -m scripts.cascade results/*.jsonl --rejudge
   fi
+  echo -e "\n## Retrieval (RAG)\n"
+  python -m scripts.rag_analysis results/*.jsonl --model qwen-14b
   echo -e "\n## Re-judging and format errors\n"
   python -m scripts.rescore $(find results -name '*-single*.jsonl' -newer results/.run_start)   # this run only
   echo
