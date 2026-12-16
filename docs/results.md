@@ -83,7 +83,7 @@ The scenarios check outputs only at the end of each step, along a few hand-writt
 
 **The cascade needs complete tests.** Its tests trigger uses the judge's own scenarios. With the first scenarios as trigger, the 32B → Haiku cascade would have accepted 3 wrong programs (41 correct out of 45, no better than Haiku alone), and the real agent, which ran with them, accepted 2. With the completed scenarios it reaches 98 % again, by sending 3 more runs to the cloud.
 
-**What the second judge still flags** (4 accepted runs, left as they are):
+**What the second judge still flags** (5 accepted runs, from 3 distinct answers, left as they are):
 
 - A Haiku debounce answer (task 12), also reused by one agent run: when `Raw` drops in the very scan after `Clean` switches on, the 10 ms bounce reaches `Clean`. No fair scenario can catch it, because switching on one scan later, which the specification allows, moves that window.
 - Three 14B RAG answers to task 14 reset `RunSeconds` on the rising edge of `ResetService`, not while it is held. "`ResetService` (TRUE) sets `RunSeconds` to 0" can be read either way.

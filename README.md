@@ -76,7 +76,7 @@ Cloud models need an `ANTHROPIC_API_KEY` environment variable. Every other comma
 ## Limitations
 
 - 15 tasks written for this project: only large differences are statistically solid, and the task set has not been reviewed by an automation engineer. The tasks, scenarios and references were written with the help of Claude, which may favour Claude's style.
-- Scenarios check outputs at the end of each step, so they can miss cases: the first version missed 8. The second judge covers 11 of the 15 tasks; it still flags 4 accepted runs, discussed in [docs/results.md](docs/results.md#auditing-the-judge).
+- Scenarios check outputs at the end of each step, so they can miss cases: the first version missed 8. The second judge covers 11 of the 15 tasks; it still flags 5 accepted runs (3 distinct answers), discussed in [docs/results.md](docs/results.md#auditing-the-judge).
 - The local models run at temperature 0 and give almost the same answer at every repeat, so significance is computed per task. The Claude API's OpenAI-compatible endpoint rejects temperatures below 1 for these models, so Claude runs at its default temperature.
 - The verifier is a simulator for a subset of IEC 61131-3, not a vendor compiler. Code outside the subset (e.g. `METHOD`, `CASE`) is rejected even when a vendor compiler would accept it; the prompt states the subset.
 - The *tests* trigger of the cascade assumes complete test scenarios exist for every request, which is rarely true in practice; local inference is counted as free (no hardware or energy cost).
