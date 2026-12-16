@@ -174,6 +174,184 @@
                     }
                 }
             ]
+        },
+        {
+            "name": "stop_held_blocks_start",
+            "steps": [
+                {
+                    "set": {
+                        "Start": false,
+                        "Stop": true,
+                        "DoorClosed": true,
+                        "Reset": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Machine": false,
+                        "DoorFault": false
+                    }
+                },
+                {
+                    "set": {
+                        "Start": true
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Machine": false
+                    }
+                },
+                {
+                    "set": {
+                        "Start": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Machine": false
+                    }
+                },
+                {
+                    "set": {
+                        "Stop": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Machine": false
+                    }
+                },
+                {
+                    "set": {
+                        "Start": true
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Machine": true
+                    }
+                }
+            ]
+        },
+        {
+            "name": "stop_does_not_clear_door_fault",
+            "steps": [
+                {
+                    "set": {
+                        "Start": true,
+                        "Stop": false,
+                        "DoorClosed": true,
+                        "Reset": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Machine": true
+                    }
+                },
+                {
+                    "set": {
+                        "Start": false,
+                        "DoorClosed": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Machine": false,
+                        "DoorFault": true
+                    }
+                },
+                {
+                    "set": {
+                        "DoorClosed": true
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "DoorFault": true
+                    }
+                },
+                {
+                    "set": {
+                        "Stop": true
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Machine": false,
+                        "DoorFault": true
+                    }
+                },
+                {
+                    "set": {
+                        "Stop": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "DoorFault": true
+                    }
+                },
+                {
+                    "set": {
+                        "Reset": true
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "DoorFault": false
+                    }
+                },
+                {
+                    "set": {
+                        "Reset": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Machine": false,
+                        "DoorFault": false
+                    }
+                }
+            ]
+        },
+        {
+            "name": "door_opened_after_reset_sets_no_fault",
+            "steps": [
+                {
+                    "set": {
+                        "Start": true,
+                        "Stop": false,
+                        "DoorClosed": true,
+                        "Reset": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Machine": true
+                    }
+                },
+                {
+                    "set": {
+                        "Start": false,
+                        "DoorClosed": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "DoorFault": true
+                    }
+                },
+                {
+                    "set": {
+                        "DoorClosed": true,
+                        "Reset": true
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Machine": false,
+                        "DoorFault": false
+                    }
+                },
+                {
+                    "set": {
+                        "Reset": false,
+                        "DoorClosed": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Machine": false,
+                        "DoorFault": false
+                    }
+                }
+            ]
         }
     ]
 }

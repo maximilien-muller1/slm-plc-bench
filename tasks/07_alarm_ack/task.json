@@ -198,6 +198,93 @@
                     }
                 }
             ]
+        },
+        {
+            "name": "second_alarm_is_acknowledged_too",
+            "steps": [
+                {
+                    "set": {
+                        "Fault": false,
+                        "Ack": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Horn": false,
+                        "Light": false
+                    }
+                },
+                {
+                    "set": {
+                        "Fault": true
+                    },
+                    "cycles": 1,
+                    "expect": {
+                        "Horn": true,
+                        "Light": true
+                    }
+                },
+                {
+                    "set": {
+                        "Ack": true
+                    },
+                    "cycles": 1,
+                    "expect": {
+                        "Horn": false,
+                        "Light": true
+                    }
+                },
+                {
+                    "set": {
+                        "Ack": false,
+                        "Fault": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Horn": false,
+                        "Light": false
+                    }
+                },
+                {
+                    "set": {
+                        "Fault": true
+                    },
+                    "cycles": 1,
+                    "expect": {
+                        "Horn": true,
+                        "Light": true
+                    }
+                },
+                {
+                    "set": {
+                        "Ack": true
+                    },
+                    "cycles": 1,
+                    "expect": {
+                        "Horn": false,
+                        "Light": true
+                    }
+                },
+                {
+                    "set": {
+                        "Ack": false
+                    },
+                    "cycles": 2,
+                    "expect": {
+                        "Horn": false,
+                        "Light": true
+                    }
+                },
+                {
+                    "set": {
+                        "Fault": false
+                    },
+                    "cycles": 3,
+                    "expect": {
+                        "Horn": false,
+                        "Light": false
+                    }
+                }
+            ]
         }
     ]
 }

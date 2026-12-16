@@ -148,6 +148,87 @@
                     }
                 }
             ]
+        },
+        {
+            "name": "start_ignored_while_estop_or_stop_held",
+            "steps": [
+                {
+                    "set": {
+                        "Start": false,
+                        "Stop": true,
+                        "EStop": false
+                    },
+                    "cycles": 1,
+                    "expect": {
+                        "Motor": false
+                    }
+                },
+                {
+                    "set": {
+                        "EStop": true
+                    },
+                    "cycles": 5,
+                    "expect": {
+                        "Motor": false
+                    }
+                },
+                {
+                    "set": {
+                        "Start": true
+                    },
+                    "cycles": 5,
+                    "expect": {
+                        "Motor": false
+                    }
+                },
+                {
+                    "set": {
+                        "Start": false,
+                        "EStop": false
+                    },
+                    "cycles": 5,
+                    "expect": {
+                        "Motor": false
+                    }
+                },
+                {
+                    "set": {
+                        "Stop": false
+                    },
+                    "cycles": 5,
+                    "expect": {
+                        "Motor": false
+                    }
+                },
+                {
+                    "set": {
+                        "Start": true
+                    },
+                    "cycles": 5,
+                    "expect": {
+                        "Motor": false
+                    }
+                },
+                {
+                    "set": {
+                        "Start": false,
+                        "Stop": true
+                    },
+                    "cycles": 5,
+                    "expect": {
+                        "Motor": false
+                    }
+                },
+                {
+                    "set": {
+                        "Start": true
+                    },
+                    "cycles": 1,
+                    "expect": {
+                        "Motor": true
+                    }
+                }
+            ]
         }
     ]
 }

@@ -163,6 +163,112 @@
                     }
                 }
             ]
+        },
+        {
+            "name": "zero_target_still_counts",
+            "steps": [
+                {
+                    "set": {
+                        "Sensor": false,
+                        "Reset": false,
+                        "Target": 0
+                    },
+                    "cycles": 1,
+                    "expect": {
+                        "Count": 0,
+                        "BatchDone": false
+                    }
+                },
+                {
+                    "set": {
+                        "Sensor": true
+                    },
+                    "cycles": 1
+                },
+                {
+                    "set": {
+                        "Sensor": false
+                    },
+                    "cycles": 1,
+                    "expect": {
+                        "Count": 1,
+                        "BatchDone": false
+                    }
+                },
+                {
+                    "set": {
+                        "Sensor": true
+                    },
+                    "cycles": 1
+                },
+                {
+                    "set": {
+                        "Sensor": false
+                    },
+                    "cycles": 1,
+                    "expect": {
+                        "Count": 2,
+                        "BatchDone": false
+                    }
+                }
+            ]
+        },
+        {
+            "name": "keeps_counting_past_target",
+            "steps": [
+                {
+                    "set": {
+                        "Sensor": false,
+                        "Reset": false,
+                        "Target": 2
+                    },
+                    "cycles": 1
+                },
+                {
+                    "set": {
+                        "Sensor": true
+                    },
+                    "cycles": 1
+                },
+                {
+                    "set": {
+                        "Sensor": false
+                    },
+                    "cycles": 1
+                },
+                {
+                    "set": {
+                        "Sensor": true
+                    },
+                    "cycles": 1
+                },
+                {
+                    "set": {
+                        "Sensor": false
+                    },
+                    "cycles": 1,
+                    "expect": {
+                        "Count": 2,
+                        "BatchDone": true
+                    }
+                },
+                {
+                    "set": {
+                        "Sensor": true
+                    },
+                    "cycles": 1
+                },
+                {
+                    "set": {
+                        "Sensor": false
+                    },
+                    "cycles": 1,
+                    "expect": {
+                        "Count": 3,
+                        "BatchDone": true
+                    }
+                }
+            ]
         }
     ]
 }
