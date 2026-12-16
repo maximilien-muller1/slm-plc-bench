@@ -43,7 +43,7 @@ Every saved answer is judged by the final version of the verifier (`--rejudge`),
 
 **Why the cascade beats Haiku alone** (98 % against 91 %): Haiku fails the blinker (task 05) at every repeat, while the 32B solves it. Haiku's phase variable starts at `FALSE`, so when `Enable` is already true at the first scan the lamp starts OFF, although the specification says the first phase is ON. The code compiles; only the simulation catches it. The two models fail on different tasks, so the cascade covers Haiku's blind spot.
 
-**Which differences are real?** Repeats of a task at temperature 0 are nearly identical, so the comparison counts a task as solved when most of its repeats are, then applies an exact McNemar test on the 15 tasks ([`scripts/stats.py`](../scripts/stats.py)):
+**Which differences are real?** Repeats of a task at temperature 0 are nearly identical (the same answer three times in 95 % of local cases), so the intervals above, computed over 45 runs, are too narrow for local configurations, and the comparison counts a task as solved when most of its repeats are, then applies an exact McNemar test on the 15 tasks ([`scripts/stats.py`](../scripts/stats.py)):
 
 | Comparison | Per run (45) | Per task (15) | Verdict |
 |---|---|---|---|
