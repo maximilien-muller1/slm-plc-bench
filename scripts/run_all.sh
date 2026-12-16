@@ -83,6 +83,8 @@ echo "== 5. Analyses and charts =="
   fi
   echo -e "\n## Retrieval (RAG)\n"
   python -m scripts.rag_analysis results/*.jsonl --model qwen-14b
+  echo -e "\n## Judge audit: accepted answers that break a rule of their specification\n"
+  python -m scripts.audit_judge results/*.jsonl
   echo -e "\n## Re-judging and format errors\n"
   python -m scripts.rescore $(find results -name '*-single*.jsonl' -newer results/.run_start)   # this run only
   echo

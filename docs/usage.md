@@ -15,6 +15,7 @@ Cloud models need an `ANTHROPIC_API_KEY` environment variable.
 | `python -m scripts.stats results/*.jsonl --rejudge --compare "A" "B"` | Paired comparison of two configurations, per run and per task; `--rejudge` judges every saved answer with the current verifier |
 | `python -m scripts.cascade results/*.jsonl --rejudge` | Simulated local-to-cloud cascades from recorded runs |
 | `python -m scripts.rescore results/*.jsonl` | Re-judge recorded answers with the current verifier |
+| `python -m scripts.audit_judge results/*.jsonl` | Second judge: accepted answers that break a rule of their specification on random inputs |
 | `python -m scripts.run_agent --local qwen-32b --cloud claude-haiku` | LangGraph agent, verifier as an MCP server |
 | `python -m scripts.plot_results results/*.jsonl` | Charts in `docs/` |
 | `bash scripts/run_all.sh` | The full benchmark and every analysis (about 2 hours on an M4 Max) |
@@ -60,6 +61,7 @@ To give these tools to Claude Desktop, add to its `claude_desktop_config.json` (
 slm_plc_bench/        benchmark package
   st/                 Structured Text lexer, parser, type checks and simulator
   verify.py           answer -> verdict (extract, compile, interface, scenarios)
+  properties.py       second judge: spec rules checked at every scan on random inputs
   experiment.py       single run, repair loop, best-of-N
   rag.py              BM25 retrieval of a solved task, random control
   cascade.py          simulated local-to-cloud cascade

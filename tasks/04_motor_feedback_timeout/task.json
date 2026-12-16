@@ -44,6 +44,17 @@
         {"set": {"Start": true, "Stop": true, "EStop": false, "Feedback": true, "Reset": false}, "expect": {"Motor": true}},
         {"set": {"EStop": true}, "expect": {"Motor": false, "Fault": false}}
       ]
+    },
+    {
+      "name": "stop_switches_off_and_has_priority",
+      "steps": [
+        {"set": {"Start": true, "Stop": true, "EStop": false, "Feedback": false, "Reset": false}},
+        {"set": {"Start": false, "Feedback": true}, "cycles": 5, "expect": {"Motor": true, "Fault": false}},
+        {"set": {"Stop": false}, "cycles": 5, "expect": {"Motor": false, "Fault": false}},
+        {"set": {"Start": true}, "cycles": 5, "expect": {"Motor": false}},
+        {"set": {"Start": false, "Stop": true}, "cycles": 5, "expect": {"Motor": false}},
+        {"set": {"Start": true}, "cycles": 1, "expect": {"Motor": true}}
+      ]
     }
   ]
 }
